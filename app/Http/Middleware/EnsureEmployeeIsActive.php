@@ -39,7 +39,7 @@ class EnsureEmployeeIsActive
             ], 401);
         }
 
-        return redirect()->route('crm.login')->withErrors([
+        return redirect('/admin/login')->withErrors([
             'username' => __('auth.failed'),
         ]);
     }

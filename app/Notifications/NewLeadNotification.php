@@ -22,7 +22,7 @@ class NewLeadNotification extends Notification
         $this->lead = $lead;
         $this->title = $title ?? __('عميل جديد');
         $this->message = $message ?? __('تم تعيين عميل جديد لك:').' '.$lead->client_name;
-        $this->url = route('crm.leads.show', $lead->id);
+        $this->url = url('/admin/leads');
     }
 
     public function via($notifiable): array

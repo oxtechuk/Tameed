@@ -5,6 +5,7 @@ use App\Http\Controllers\ImageThumbnailController;
 use App\Http\Middleware\ApiLocalizationMiddleware;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\CachePublicApiResponse;
+use App\Http\Middleware\CheckBlockedIp;
 use App\Http\Middleware\EnsureEmployeeIsActive;
 use App\Http\Middleware\LocalizationMiddleware;
 use App\Http\Middleware\MarkDeprecatedApi;
@@ -65,6 +66,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'guard.employee' => SetEmployeeGuard::class,
             'employee.active' => EnsureEmployeeIsActive::class,
             'cache.public' => CachePublicApiResponse::class,
+            'block.ip' => CheckBlockedIp::class,
         ]);
 
         $middleware->redirectTo(
@@ -158,6 +160,6 @@ return Application::configure(basePath: dirname(__DIR__))
                 return response()->json(['message' => __('Unauthenticated')], 401);
             }
 
-            return redirect()->guest(route('crm.login'));
+            return redirect()->guest('/admin/login');
         });
     })->create();

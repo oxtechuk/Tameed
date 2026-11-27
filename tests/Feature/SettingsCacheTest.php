@@ -30,13 +30,10 @@ class SettingsCacheTest extends TestCase
         $this->assertSame('222', $cache->rememberSetting('site_phone'));
     }
 
-    public function test_crm_login_page_renders_site_name_from_cached_settings(): void
+    public function test_admin_login_page_renders_site_name_from_cached_settings(): void
     {
         $this->withoutVite();
         Setting::create(['key' => 'site_name', 'value' => ['ar' => 'اسم الموقع', 'en' => 'Test Site']]);
-
-        // The legacy CRM login now forwards to the React admin login, which renders the cached site name.
-        $this->get(route('crm.login'))->assertRedirect('/admin/login');
 
         $this->get('/admin/login')->assertOk()->assertSee('اسم الموقع');
     }

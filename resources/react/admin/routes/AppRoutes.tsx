@@ -42,6 +42,7 @@ const SettingsPage = React.lazy(() => import('../pages/SettingsPage').then(m => 
 const ReportsPage = React.lazy(() => import('../pages/ReportsPage').then(m => ({ default: m.ReportsPage })));
 const ModulesPage = React.lazy(() => import('../pages/ModulesPage').then(m => ({ default: m.ModulesPage })));
 const UpdatesPage = React.lazy(() => import('../pages/UpdatesPage').then(m => ({ default: m.UpdatesPage })));
+const LogsPage = React.lazy(() => import('../pages/LogsPage').then(m => ({ default: m.LogsPage })));
 const AiAssistantPage = React.lazy(() => import('../pages/AiAssistantPage').then(m => ({ default: m.AiAssistantPage })));
 const WhatsAppPage = React.lazy(() => import('../pages/WhatsAppPage').then(m => ({ default: m.WhatsAppPage })));
 const WhatsAppConversationsPage = React.lazy(() => import('../pages/WhatsAppConversationsPage').then(m => ({ default: m.WhatsAppConversationsPage })));
@@ -471,6 +472,16 @@ export const AppRoutes: React.FC = () => {
                         <RequireAdmin>
                             <Suspense fallback={<PageFallback />}>
                                 <ModulesPage />
+                            </Suspense>
+                        </RequireAdmin>
+                    }
+                />
+                <Route
+                    path="logs"
+                    element={
+                        <RequireAdmin>
+                            <Suspense fallback={<PageFallback />}>
+                                <LogsPage />
                             </Suspense>
                         </RequireAdmin>
                     }

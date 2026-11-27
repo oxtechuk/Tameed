@@ -520,6 +520,20 @@ const AdminLayoutInner: React.FC = () => {
                 {/* Sidebar Footer: System Settings (Admin Only) & User Profile */}
                 <div className="p-3 border-t border-white/10 shrink-0 space-y-1">
                     {isAdmin && (
+                    <>
+                    <NavLink
+                        to="/admin/logs"
+                        onClick={() => setSidebarOpen(false)}
+                        className={({ isActive }) =>
+                            `flex items-center gap-2.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${isActive
+                                ? 'bg-white/15 text-white font-semibold'
+                                : 'text-slate-300/80 hover:text-white hover:bg-white/10'
+                            }`
+                        }
+                    >
+                        <Shield className="h-3.5 w-3.5 shrink-0" />
+                        <span>{t('nav.items.logs')}</span>
+                    </NavLink>
                     <NavLink
                         to="/admin/settings"
                         onClick={() => setSidebarOpen(false)}
@@ -533,6 +547,7 @@ const AdminLayoutInner: React.FC = () => {
                         <Settings className="h-3.5 w-3.5 shrink-0" />
                         <span>{t('nav.items.settings')}</span>
                     </NavLink>
+                    </>
                     )}
 
                     <div className="flex items-center gap-2.5 px-2.5 py-2 mt-2 rounded-lg bg-black/30 border border-white/5">

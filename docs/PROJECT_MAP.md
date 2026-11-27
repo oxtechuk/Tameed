@@ -8,15 +8,12 @@
 **Tameed** = car-financing/installment website for **Zad Capital (زاد كابيتال)**, Saudi Arabia. Arabic-first (RTL), English secondary.
 It is also being grown into **Sitekit**, a reusable internal starter product (plan: `tamed.md`, progress: `docs/ROADMAP.md`).
 
-One Laravel app serves **three surfaces**:
+One Laravel app serves **two surfaces**:
 
 | Surface | URL | Tech | Auth |
 |---|---|---|---|
-| Public store (customers) | `/`, `/cars`, `/cars/{slug}`, ... | React SPA, Blade shell `resources/views/app.blade.php` with server-side SEO meta | none |
-| New admin panel | `/admin/*` | React SPA, shell `resources/views/admin.blade.php` | Sanctum SPA cookie, guard `employee` |
-| Legacy CRM (still the main back-office) | `/crm/*`, login `/manager-login` | Blade views `resources/views/crm/**` | session, guard `employee` |
-
-The new React admin and the legacy Blade CRM **coexist**. Don't break either one.
+| Public store (customers / Naouf) | `/`, `/cars`, `/cars/{slug}`, ... | React SPA, Blade shell `resources/views/app.blade.php` with server-side SEO meta | none |
+| Admin dashboard | `/admin/*` | React SPA, shell `resources/views/admin.blade.php` | Sanctum SPA cookie, guard `employee` |
 
 ## 2. Stack
 
@@ -30,7 +27,7 @@ The new React admin and the legacy Blade CRM **coexist**. Don't break either one
 
 | File | Prefix / name | Purpose |
 |---|---|---|
-| `routes/web.php` | store pages → `StoreSpaController` (`store.*`); `/admin/{any?}` → admin SPA; `/crm/*` (`crm.*`, middleware `auth:employee, guard.employee, employee.active` + `permission:*` groups) | Web + CRM |
+| `routes/web.php` | store pages → `StoreSpaController` (`store.*`); `/admin/{any?}` → admin SPA | Web + Admin SPA |
 | `routes/api.php` | `/api/v1/*` (`api.v1.*`), uses `web` middleware + `auth:employee` | Admin SPA JSON API: auth, dashboard, reports, leads, bookings (+workflow actions), tasks, employees, roles, brands, cars, settings, modules, system/health, deploy-webhook |
 | `routes/store-api.php` | mounted **twice** in `bootstrap/app.php`: `/api/v1/store/*` (`v1.store.api.*`) and legacy `/api/store/*` (`store.api.*`, marked deprecated) | Public store JSON: home, cars (list/meta/search/compare/show), brands, offers, blog, booking, calculator (+OTP), contact, newsletter, settings, faqs, gallery, seo-entry |
 | `routes/console.php` | — | almost empty |
@@ -41,7 +38,6 @@ Throttles: `throttle:login`, `public-forms`, `otp`, `otp-verify`.
 
 ```
 Http/Controllers/
-  CRM/            40 Blade CRM controllers (one per resource: Booking, Lead, Car, Brand, Task, Employee, Role, settings sub-pages...)
   Api/V1/         admin JSON API (extends Api/ApiBaseController)
   Api/Store/      public store JSON API (thin, delegates to Services/Api/Store/*)
   Store/          StoreSpaController (renders SPA shell + SEO meta per page), SitemapController (sitemap.xml, llms.txt)

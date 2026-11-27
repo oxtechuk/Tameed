@@ -89,11 +89,12 @@ class BookingWorkflowTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->sales, 'employee')
-            ->patch(route('crm.bookings.status', $booking), [
+            ->patchJson(route('api.v1.bookings.status', $booking), [
                 'status' => 'pending',
             ]);
 
-        $response->assertSessionHasErrors(['pending_reason', 'follow_up_at', 'note']);
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['pending_reason', 'follow_up_at', 'note']);
         $this->assertEquals('new', $booking->fresh()->status);
     }
 
@@ -113,14 +114,14 @@ class BookingWorkflowTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->sales, 'employee')
-            ->patch(route('crm.bookings.status', $booking), [
+            ->patchJson(route('api.v1.bookings.status', $booking), [
                 'status' => 'pending',
                 'pending_reason' => 'Waiting for client salary release',
                 'follow_up_at' => now()->addDays(2)->toDateTimeString(),
                 'note' => 'Client asked to follow up next week',
             ]);
 
-        $response->assertSessionHasNoErrors();
+        $response->assertOk();
         $booking = $booking->fresh();
         $this->assertEquals('pending', $booking->status);
         $this->assertEquals('Waiting for client salary release', $booking->pending_reason);
@@ -149,12 +150,12 @@ class BookingWorkflowTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->sales, 'employee')
-            ->patch(route('crm.bookings.status', $booking), [
+            ->patchJson(route('api.v1.bookings.status', $booking), [
                 'status' => 'bank_review',
                 'note' => 'Documents received, sent to bank',
             ]);
 
-        $response->assertSessionHasNoErrors();
+        $response->assertOk();
         $booking = $booking->fresh();
         $this->assertEquals('bank_review', $booking->status);
         $this->assertNull($booking->pending_reason);
@@ -177,7 +178,7 @@ class BookingWorkflowTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->sales, 'employee')
-            ->patch(route('crm.bookings.status', $booking), [
+            ->patchJson(route('api.v1.bookings.status', $booking), [
                 'status' => 'received',
                 'purchase_price' => 90000,
                 'authorization_price' => 98000,
@@ -186,7 +187,7 @@ class BookingWorkflowTest extends TestCase
                 'note' => 'Car handed over to customer',
             ]);
 
-        $response->assertSessionHasNoErrors();
+        $response->assertOk();
         $booking = $booking->fresh();
         $this->assertEquals('received', $booking->status);
         $this->assertEquals(90000, (float) $booking->purchase_price);
@@ -213,12 +214,12 @@ class BookingWorkflowTest extends TestCase
 
         // "lost_client_cancelled" is a closing lost status
         $response = $this->actingAs($this->sales, 'employee')
-            ->patch(route('crm.bookings.status', $booking), [
+            ->patchJson(route('api.v1.bookings.status', $booking), [
                 'status' => 'lost_client_cancelled',
                 'note' => 'Client cancelled the order',
             ]);
 
-        $response->assertSessionHas('success');
+        $response->assertOk();
         $booking = $booking->fresh();
         $this->assertEquals('waiting_supervisor_approval', $booking->status);
         $this->assertEquals('lost_client_cancelled', $booking->proposed_status);
@@ -239,12 +240,12 @@ class BookingWorkflowTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->admin, 'employee')
-            ->patch(route('crm.bookings.status', $booking), [
+            ->patchJson(route('api.v1.bookings.status', $booking), [
                 'status' => 'lost_client_cancelled',
                 'note' => 'Direct close by admin',
             ]);
 
-        $response->assertSessionHas('success');
+        $response->assertOk();
         $booking = $booking->fresh();
         $this->assertEquals('lost_client_cancelled', $booking->status);
         $this->assertNull($booking->proposed_status);
@@ -266,9 +267,9 @@ class BookingWorkflowTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->admin, 'employee')
-            ->patch(route('crm.bookings.approve', $booking));
+            ->postJson(route('api.v1.bookings.approve', $booking));
 
-        $response->assertSessionHas('success');
+        $response->assertOk();
         $booking = $booking->fresh();
         $this->assertEquals('lost_client_cancelled', $booking->status);
         $this->assertNull($booking->proposed_status);
@@ -290,12 +291,12 @@ class BookingWorkflowTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->admin, 'employee')
-            ->patch(route('crm.bookings.reject', $booking), [
+            ->postJson(route('api.v1.bookings.reject', $booking), [
                 'status' => 'recontact_client',
                 'note' => 'Client needs to be recontacted, do not close yet',
             ]);
 
-        $response->assertSessionHas('success');
+        $response->assertOk();
         $booking = $booking->fresh();
         $this->assertEquals('recontact_client', $booking->status);
         $this->assertNull($booking->proposed_status);
@@ -305,24 +306,24 @@ class BookingWorkflowTest extends TestCase
     public function test_all_four_order_lists_render_and_filter_by_employee()
     {
         // 1. Active index
-        $response1 = $this->actingAs($this->admin, 'employee')
-            ->get(route('crm.bookings.index', ['employee_id' => $this->sales->id]));
-        $response1->assertRedirect();
+        $this->actingAs($this->admin, 'employee')
+            ->getJson(route('api.v1.bookings.index', ['group' => 'active', 'employee_id' => $this->sales->id]))
+            ->assertOk();
 
         // 2. Pending index
-        $response2 = $this->actingAs($this->admin, 'employee')
-            ->get(route('crm.bookings.pending', ['employee_id' => $this->sales->id]));
-        $response2->assertRedirect();
+        $this->actingAs($this->admin, 'employee')
+            ->getJson(route('api.v1.bookings.index', ['group' => 'pending', 'employee_id' => $this->sales->id]))
+            ->assertOk();
 
         // 3. Delivered index
-        $response3 = $this->actingAs($this->admin, 'employee')
-            ->get(route('crm.bookings.delivered', ['employee_id' => $this->sales->id]));
-        $response3->assertRedirect();
+        $this->actingAs($this->admin, 'employee')
+            ->getJson(route('api.v1.bookings.index', ['group' => 'delivered', 'employee_id' => $this->sales->id]))
+            ->assertOk();
 
         // 4. Closed index
-        $response4 = $this->actingAs($this->admin, 'employee')
-            ->get(route('crm.bookings.closed', ['employee_id' => $this->sales->id]));
-        $response4->assertRedirect();
+        $this->actingAs($this->admin, 'employee')
+            ->getJson(route('api.v1.bookings.index', ['group' => 'closed', 'employee_id' => $this->sales->id]))
+            ->assertOk();
     }
 
     /** @test */
@@ -352,11 +353,11 @@ class BookingWorkflowTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->sales, 'employee')
-            ->patch(route('crm.bookings.assign', $booking), [
+            ->patchJson(route('api.v1.bookings.assign', $booking), [
                 'employee_id' => $otherSales->id,
             ]);
 
-        $response->assertStatus(403);
+        $response->assertForbidden();
         $this->assertEquals($this->sales->id, $booking->fresh()->assigned_to);
     }
 
@@ -387,11 +388,11 @@ class BookingWorkflowTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->admin, 'employee')
-            ->patch(route('crm.bookings.assign', $booking), [
+            ->patchJson(route('api.v1.bookings.assign', $booking), [
                 'employee_id' => $otherSales->id,
             ]);
 
-        $response->assertRedirect();
+        $response->assertOk();
         $this->assertEquals($otherSales->id, $booking->fresh()->assigned_to);
     }
 
@@ -411,9 +412,9 @@ class BookingWorkflowTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->sales, 'employee')
-            ->delete(route('crm.bookings.destroy', $booking));
+            ->deleteJson(route('api.v1.bookings.destroy', $booking));
 
-        $response->assertStatus(403);
+        $response->assertForbidden();
         $this->assertDatabaseHas('bookings', ['id' => $booking->id]);
     }
 
@@ -433,14 +434,14 @@ class BookingWorkflowTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->admin, 'employee')
-            ->delete(route('crm.bookings.destroy', $booking));
+            ->deleteJson(route('api.v1.bookings.destroy', $booking));
 
-        $response->assertRedirect();
+        $response->assertOk();
         $this->assertDatabaseMissing('bookings', ['id' => $booking->id]);
     }
 
     /** @test */
-    public function test_calculator_lead_auto_assigns_to_sales_rep_and_appears_in_crm()
+    public function test_calculator_lead_auto_assigns_to_sales_rep_and_appears_in_api()
     {
         $booking = Booking::create([
             'client_name' => 'Calculator Client',
@@ -459,10 +460,9 @@ class BookingWorkflowTest extends TestCase
 
         $this->assertEquals($this->sales->id, $booking->fresh()->assigned_to);
 
-        $response = $this->actingAs($this->admin, 'employee')
-            ->get(route('crm.bookings.index', ['source' => 'calculator']));
-
-        $response->assertRedirect('/admin/bookings');
+        $this->actingAs($this->admin, 'employee')
+            ->getJson(route('api.v1.bookings.index', ['source' => 'calculator']))
+            ->assertOk();
     }
 
     /** @test */
@@ -481,7 +481,7 @@ class BookingWorkflowTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->sales, 'employee')
-            ->patch(route('crm.bookings.status', $booking), [
+            ->patchJson(route('api.v1.bookings.status', $booking), [
                 'status' => 'received',
                 'purchase_price' => 90000,
                 'authorization_price' => 105000,
@@ -492,7 +492,7 @@ class BookingWorkflowTest extends TestCase
                 'note' => 'تم استلام السيارة وفحصها بنجاح',
             ]);
 
-        $response->assertRedirect();
+        $response->assertOk();
         $fresh = $booking->fresh();
         $this->assertEquals('received', $fresh->status);
         $this->assertEquals(90000, (float) $fresh->purchase_price);
@@ -503,11 +503,9 @@ class BookingWorkflowTest extends TestCase
         $this->assertEquals(2200, (float) $fresh->monthly_installment);
         $this->assertEquals('تم استلام السيارة وفحصها بنجاح', $fresh->delivery_note);
 
-        // Verify that the show route redirects to the modern SPA bookings page
-        $showResponse = $this->actingAs($this->sales, 'employee')
-            ->get(route('crm.bookings.show', $booking));
-
-        $showResponse->assertRedirect("/admin/bookings?booking_id={$booking->id}");
+        $this->actingAs($this->sales, 'employee')
+            ->getJson(route('api.v1.bookings.show', $booking))
+            ->assertOk();
     }
 
     /** @test */
@@ -526,7 +524,7 @@ class BookingWorkflowTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->sales, 'employee')
-            ->patch(route('crm.bookings.offer', $booking), [
+            ->patchJson(route('api.v1.bookings.offer', $booking), [
                 'purchase_price' => 95000,
                 'authorization_price' => 110000,
                 'expenses' => 2000,
@@ -540,7 +538,7 @@ class BookingWorkflowTest extends TestCase
                 'delivery_note' => 'توصيل لباب المنزل',
             ]);
 
-        $response->assertRedirect();
+        $response->assertOk();
         $fresh = $booking->fresh();
         $this->assertEquals(95000, (float) $fresh->purchase_price);
         $this->assertEquals(110000, (float) $fresh->authorization_price);

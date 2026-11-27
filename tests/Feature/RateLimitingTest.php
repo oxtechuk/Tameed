@@ -44,14 +44,14 @@ class RateLimitingTest extends TestCase
             ->assertTooManyRequests();
     }
 
-    public function test_crm_login_is_limited_after_five_attempts(): void
+    public function test_admin_login_is_limited_after_five_attempts(): void
     {
         foreach (range(1, 5) as $attempt) {
-            $this->post(route('crm.login.post'), ['username' => 'admin', 'password' => 'wrong'])
-                ->assertRedirect();
+            $this->postJson(route('api.v1.auth.login'), ['username' => 'admin', 'password' => 'wrong'])
+                ->assertUnprocessable();
         }
 
-        $this->post(route('crm.login.post'), ['username' => 'admin', 'password' => 'wrong'])
+        $this->postJson(route('api.v1.auth.login'), ['username' => 'admin', 'password' => 'wrong'])
             ->assertTooManyRequests();
     }
 

@@ -137,8 +137,11 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(120)->by($request->user()?->id ?: $request->ip());
         });
 
-        RateLimiter::for('login', function (Request $request): Limit {
-            return Limit::perMinute(5)->by(Str::lower((string) $request->input('username')).'|'.$request->ip());
+        RateLimiter::for('login', function (Request $request): array {
+            return [
+                Limit::perMinute(5)->by(Str::lower((string) $request->input('username')).'|'.$request->ip()),
+                Limit::perMinutes(15, 15)->by('login-ip:'.$request->ip()),
+            ];
         });
 
         RateLimiter::for('otp', function (Request $request): array {

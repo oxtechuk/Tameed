@@ -122,22 +122,23 @@ class AuthTest extends TestCase
         $this->postJson(route('api.v1.auth.logout'))->assertUnauthorized();
     }
 
-    public function test_inactive_employee_cannot_log_in_to_crm(): void
+    public function test_inactive_employee_cannot_log_in_via_api(): void
     {
         Employee::factory()->inactive()->create(['username' => 'former']);
 
-        $this->post(route('crm.login.post'), ['username' => 'former', 'password' => 'password'])
-            ->assertSessionHasErrors('username');
+        $this->postJson(route('api.v1.auth.login'), ['username' => 'former', 'password' => 'password'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('username');
 
         $this->assertGuest('employee');
     }
 
-    public function test_active_employee_can_still_log_in_to_crm(): void
+    public function test_active_employee_can_log_in_via_api(): void
     {
         $employee = Employee::factory()->create(['username' => 'sara']);
 
-        $this->post(route('crm.login.post'), ['username' => 'sara', 'password' => 'password'])
-            ->assertRedirect(route('crm.dashboard'));
+        $this->postJson(route('api.v1.auth.login'), ['username' => 'sara', 'password' => 'password'])
+            ->assertOk();
 
         $this->assertAuthenticatedAs($employee, 'employee');
     }

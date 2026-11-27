@@ -10,12 +10,22 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 use Spatie\Translatable\HasTranslations;
 
 class Car extends Model
 {
     /** @use HasFactory<CarFactory> */
-    use HasFactory, HasTranslations;
+    use HasFactory, HasTranslations, LogsActivity;
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['name', 'brand_id', 'cash_price', 'min_down_payment', 'min_installment', 'is_active', 'is_highlighted'])
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges();
+    }
 
     public const HIGHLIGHT_OPTIONS = [
         'new_arrival' => ['ar' => 'أحدث السيارات', 'en' => 'New Arrivals'],

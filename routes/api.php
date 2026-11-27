@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\ActivityLogController as V1ActivityLogController;
 use App\Http\Controllers\Api\V1\AuthController as V1AuthController;
 use App\Http\Controllers\Api\V1\BookingController as V1BookingController;
 use App\Http\Controllers\Api\V1\BrandController as V1BrandController;
@@ -36,7 +37,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     });
 
     // Cookie-based SPA authentication for employees (call /sanctum/csrf-cookie first).
-    Route::prefix('auth')->name('auth.')->middleware('web')->group(function () {
+    Route::prefix('auth')->name('auth.')->middleware(['web', 'block.ip'])->group(function () {
         Route::post('/login', [V1AuthController::class, 'login'])->middleware('throttle:login')->name('login');
 
         Route::middleware(['auth:employee', 'employee.active'])->group(function () {
@@ -46,7 +47,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     });
 
     // Authenticated CRM API for employees (session cookie + CSRF).
-    Route::middleware(['web', 'auth:employee', 'guard.employee', 'employee.active'])->group(function () {
+    Route::middleware(['web', 'block.ip', 'auth:employee', 'guard.employee', 'employee.active'])->group(function () {
         Route::get('dashboard/stats', [V1DashboardController::class, 'stats'])->name('dashboard.stats');
         Route::get('dashboard/alerts', [V1DashboardController::class, 'alerts'])->name('dashboard.alerts');
 
@@ -206,6 +207,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('system/updates', [SystemUpdateController::class, 'index'])->name('system.updates.index');
         Route::post('system/updates/check', [SystemUpdateController::class, 'check'])->name('system.updates.check');
         Route::post('system/updates/install', [SystemUpdateController::class, 'install'])->name('system.updates.install');
+
+        // Security & Activity Logs (admin only)
+        Route::get('logs', [V1ActivityLogController::class, 'index'])->name('logs.index');
+        Route::get('logs/blocked-ips', [V1ActivityLogController::class, 'blockedIps'])->name('logs.blocked-ips.index');
+        Route::post('logs/blocked-ips', [V1ActivityLogController::class, 'blockIp'])->name('logs.blocked-ips.store');
+        Route::delete('logs/blocked-ips/{blockedIp}', [V1ActivityLogController::class, 'unblockIp'])->name('logs.blocked-ips.destroy');
 
         Route::get('modules', [V1ModuleController::class, 'index'])->name('modules.index');
         Route::post('modules/{key}/enable', [V1ModuleController::class, 'enable'])->name('modules.enable');

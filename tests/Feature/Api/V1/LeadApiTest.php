@@ -2,12 +2,10 @@
 
 namespace Tests\Feature\Api\V1;
 
-use App\Jobs\SendWhatsAppCampaignMessage;
 use App\Models\ContactSource;
 use App\Models\Employee;
 use App\Models\Lead;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Queue;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
@@ -207,41 +205,22 @@ class LeadApiTest extends TestCase
         $this->assertGuest('employee');
     }
 
-    public function test_crm_sales_employee_cannot_open_another_employees_lead(): void
+    public function test_sales_employee_cannot_open_another_employees_lead_via_api(): void
     {
         $lead = Lead::factory()->assignedTo($this->otherSales)->create();
 
         $this->actingAs($this->sales, 'employee')
-            ->get(route('crm.leads.show', $lead))
+            ->getJson(route('api.v1.leads.show', $lead))
             ->assertForbidden();
     }
 
-    public function test_crm_whatsapp_campaign_only_targets_the_sales_employees_own_leads(): void
-    {
-        Queue::fake();
-        $own = Lead::factory()->assignedTo($this->sales)->create();
-        $others = Lead::factory()->count(3)->assignedTo($this->otherSales)->create();
-
-        $this->actingAs($this->sales, 'employee')
-            ->postJson(route('crm.leads.whatsapp-campaign'), ['message' => 'Hi', 'target_all_filtered' => true])
-            ->assertOk()
-            ->assertJsonPath('total', 1);
-
-        $this->actingAs($this->sales, 'employee')
-            ->postJson(route('crm.leads.whatsapp-campaign'), ['message' => 'Hi', 'lead_ids' => $others->pluck('id')->all()])
-            ->assertUnprocessable();
-
-        Queue::assertPushed(SendWhatsAppCampaignMessage::class, 1);
-        Queue::assertPushed(SendWhatsAppCampaignMessage::class, fn ($job) => $job->leadId === $own->id);
-    }
-
-    public function test_crm_deactivated_employee_is_logged_out(): void
+    public function test_deactivated_employee_is_logged_out_on_api(): void
     {
         $this->sales->update(['is_active' => false]);
 
         $this->actingAs($this->sales, 'employee')
-            ->get(route('crm.leads.index'))
-            ->assertRedirect(route('crm.login'));
+            ->getJson(route('api.v1.leads.index'))
+            ->assertUnauthorized();
 
         $this->assertGuest('employee');
     }

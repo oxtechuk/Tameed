@@ -283,47 +283,48 @@ class BookingApiTest extends TestCase
         $this->assertModelMissing($booking);
     }
 
-    public function test_crm_sales_employee_cannot_open_or_change_another_employees_booking(): void
+    public function test_sales_employee_cannot_open_or_change_another_employees_booking_via_api(): void
     {
         $booking = Booking::factory()->assignedTo($this->otherSales)->create();
 
         $this->actingAs($this->sales, 'employee')
-            ->get(route('crm.bookings.show', $booking))
+            ->getJson(route('api.v1.bookings.show', $booking))
             ->assertForbidden();
 
         $this->actingAs($this->sales, 'employee')
-            ->patch(route('crm.bookings.status', $booking), ['status' => 'bank_review'])
+            ->patchJson(route('api.v1.bookings.status', $booking), ['status' => 'bank_review'])
             ->assertForbidden();
 
         $this->actingAs($this->sales, 'employee')
-            ->post(route('crm.bookings.note', $booking), ['note' => 'sneaky'])
+            ->postJson(route('api.v1.bookings.notes.store', $booking), ['note' => 'sneaky'])
             ->assertForbidden();
     }
 
-    public function test_crm_document_upload_rejects_executable_files(): void
+    public function test_api_document_upload_rejects_executable_files(): void
     {
         Storage::fake('public');
         $booking = Booking::factory()->assignedTo($this->sales)->create();
 
         $this->actingAs($this->sales, 'employee')
-            ->post(route('crm.bookings.documents.store', $booking), [
+            ->postJson(route('api.v1.bookings.documents.store', $booking), [
                 'file' => UploadedFile::fake()->createWithContent('shell.php', '<?php echo "pwned";'),
             ])
-            ->assertSessionHasErrors('file');
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('file');
 
         $this->assertSame(0, $booking->documents()->count());
     }
 
-    public function test_crm_document_upload_accepts_pdf(): void
+    public function test_api_document_upload_accepts_pdf(): void
     {
         Storage::fake('public');
         $booking = Booking::factory()->assignedTo($this->sales)->create();
 
         $this->actingAs($this->sales, 'employee')
-            ->post(route('crm.bookings.documents.store', $booking), [
+            ->postJson(route('api.v1.bookings.documents.store', $booking), [
                 'file' => UploadedFile::fake()->create('salary.pdf', 120, 'application/pdf'),
             ])
-            ->assertSessionHasNoErrors();
+            ->assertCreated();
 
         $this->assertSame(1, $booking->documents()->count());
     }
