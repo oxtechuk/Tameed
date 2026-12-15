@@ -94,6 +94,8 @@
     <noscript><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" /></noscript>
     @endif
 
+    {!! app(\App\Services\Storefront\StorefrontSlots::class)->render(\App\Services\Storefront\StorefrontSlots::HEAD) !!}
+
     <!-- Open Graph (Facebook, WhatsApp, LinkedIn) -->
     <meta property="og:site_name" content="{{ $siteName }}" />
     <meta property="og:title" content="{{ $pageTitle }}" />
@@ -237,5 +239,7 @@
     @if (!empty($customBody))
         {!! $customBody !!}
     @endif
+
+    {!! app(\App\Services\Storefront\StorefrontSlots::class)->render(\App\Services\Storefront\StorefrontSlots::BODY) !!}
 </body>
 </html>

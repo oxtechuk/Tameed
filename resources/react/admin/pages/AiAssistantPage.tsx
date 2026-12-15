@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Bot, CheckCircle2, KeyRound, MessageSquare, PlugZap, Save, Send, ShieldCheck, Store, Wrench, XCircle } from 'lucide-react';
+import { Bot, CheckCircle2, Crown, KeyRound, MessageSquare, PlugZap, Save, Send, ShieldCheck, Sparkles, Store, Wrench, XCircle } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { Card } from '../../shared/components/ui/Card';
 import { Button } from '../../shared/components/ui/Button';
@@ -12,7 +12,17 @@ interface SettingsPayload {
     settings: Dict;
     api_key: { configured: boolean; masked: string | null };
     ready: boolean;
-    catalog: { topics: Record<string, string>; blocked: Record<string, string>; tools: string[] };
+    internal_api_key: { configured: boolean; masked: string | null };
+    internal_ready: boolean;
+    internal_name: string;
+    edition: 'standard' | 'enterprise';
+    catalog: {
+        topics: Record<string, string>;
+        blocked: Record<string, string>;
+        tools: string[];
+        internal_providers: Record<string, { label: string; model: string }>;
+        internal_efforts: string[];
+    };
 }
 
 const BASE = '/modules/ai-assistant';
@@ -44,6 +54,7 @@ const TABS = [
     { id: 'rules', labelKey: 'ai.tab_rules', icon: ShieldCheck },
     { id: 'showroom', labelKey: 'ai.tab_showroom', icon: Store },
     { id: 'tools', labelKey: 'ai.tab_tools', icon: Wrench },
+    { id: 'internal', labelKey: 'ai.tab_internal', icon: Sparkles },
     { id: 'playground', labelKey: 'ai.tab_playground', icon: Send },
     { id: 'conversations', labelKey: 'ai.tab_conversations', icon: MessageSquare },
 ] as const;
@@ -59,6 +70,7 @@ export const AiAssistantPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
     const [tab, setTab] = useState<TabId>('connect');
     const [draft, setDraft] = useState<Dict | null>(null);
     const [apiKey, setApiKey] = useState('');
+    const [internalKey, setInternalKey] = useState('');
     const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
     const { data, isLoading } = useQuery({
@@ -74,12 +86,14 @@ export const AiAssistantPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
         mutationFn: async () => {
             const body: Dict = { settings: draft };
             if (apiKey.trim() !== '') body.api_key = apiKey.trim();
+            if (internalKey.trim() !== '') body.internal_api_key = internalKey.trim();
             return (await apiClient.put(`${BASE}/settings`, body)).data.data as SettingsPayload;
         },
         onSuccess: (payload) => {
             queryClient.setQueryData(KEY, payload);
             setDraft(structuredClone(payload.settings));
             setApiKey('');
+            setInternalKey('');
             setNotice({ ok: true, text: t('ai.save_success') });
         },
         onError: (e) => setNotice({ ok: false, text: errorText(e) }),
@@ -87,6 +101,17 @@ export const AiAssistantPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
 
     const test = useMutation({
         mutationFn: async () => (await apiClient.post(`${BASE}/test-connection`, apiKey.trim() ? { api_key: apiKey.trim() } : {})).data,
+        onSuccess: (res) => setNotice({ ok: true, text: t('ai.test_success', { count: res.data?.models?.length ?? 0 }) }),
+        onError: (e) => setNotice({ ok: false, text: errorText(e) }),
+    });
+
+    const testInternal = useMutation({
+        mutationFn: async () =>
+            (await apiClient.post(`${BASE}/test-connection`, {
+                target: 'internal',
+                provider: draft?.internal?.provider,
+                ...(internalKey.trim() ? { api_key: internalKey.trim() } : {}),
+            })).data,
         onSuccess: (res) => setNotice({ ok: true, text: t('ai.test_success', { count: res.data?.models?.length ?? 0 }) }),
         onError: (e) => setNotice({ ok: false, text: errorText(e) }),
     });
@@ -276,6 +301,19 @@ export const AiAssistantPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
                 </div>
             )}
 
+            {tab === 'internal' && (
+                <InternalSettings
+                    data={data}
+                    draft={draft}
+                    set={set}
+                    internalKey={internalKey}
+                    setInternalKey={setInternalKey}
+                    testing={testInternal.isPending}
+                    onTest={() => testInternal.mutate()}
+                    models={(testInternal.data as any)?.data?.models ?? []}
+                />
+            )}
+
             {tab === 'playground' && <Playground ready={Boolean(data?.api_key?.configured)} />}
             {tab === 'conversations' && <Conversations />}
 
@@ -284,6 +322,117 @@ export const AiAssistantPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
                     <Button loading={save.isPending} icon={<Save className="h-4 w-4" />} onClick={() => save.mutate()}>{t('ai.save_settings')}</Button>
                 </div>
             )}
+        </div>
+    );
+};
+
+/* ------------------------------------------------------------------ internal assistant (سالم) */
+
+const EFFORT_LABELS: Record<string, string> = { low: 'سريع واقتصادي', medium: 'متوازن (مقترح)', high: 'تحليل أعمق (تكلفة أعلى)' };
+
+const InternalSettings: React.FC<{
+    data: SettingsPayload;
+    draft: Dict;
+    set: (path: string, value: any) => void;
+    internalKey: string;
+    setInternalKey: (v: string) => void;
+    testing: boolean;
+    onTest: () => void;
+    models: string[];
+}> = ({ data, draft, set, internalKey, setInternalKey, testing, onTest, models }) => {
+    const internal: Dict = draft.internal ?? {};
+    const providers = data.catalog.internal_providers ?? {};
+    const enterprise = data.edition === 'enterprise';
+
+    const changeProvider = (provider: string) => {
+        set('internal.provider', provider);
+        set('internal.model', providers[provider]?.model ?? '');
+    };
+
+    return (
+        <div className="grid lg:grid-cols-2 gap-4">
+            <Card title={`${data.internal_name}: المساعد الشخصي للإدارة والمبيعات`} subtitle="يقرأ التقارير والطلبات والحملات ويجاوب الموظف. يعمل بـ Claude أو ChatGPT بمفتاح منفصل عن مساعد العملاء (Gemini).">
+                <div className="space-y-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${data.internal_ready ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                            {data.internal_ready ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
+                            {data.internal_ready ? 'جاهز' : data.internal_api_key.configured ? 'متوقف' : 'لم يُضف المفتاح'}
+                        </span>
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${enterprise ? 'bg-violet-100 text-violet-800' : 'bg-slate-100 text-slate-700'}`}>
+                            <Crown className="h-3.5 w-3.5" /> {enterprise ? 'Enterprise: التوقعات وتقارير PDF مفعّلة' : 'Standard: التوقعات وPDF في نسخة Enterprise'}
+                        </span>
+                    </div>
+                    <Toggle label={`تفعيل ${data.internal_name}`} checked={!!internal.enabled} onChange={(v) => set('internal.enabled', v)} />
+                    <Toggle label="متاح لموظفي المبيعات (كل موظف يشوف أرقامه فقط)" checked={!!internal.allow_sales} onChange={(v) => set('internal.allow_sales', v)} />
+                    <div>
+                        <label className="block text-xs font-semibold mb-1">المزوّد</label>
+                        <div className="grid grid-cols-2 gap-2">
+                            {Object.entries(providers).map(([key, provider]) => (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    onClick={() => changeProvider(key)}
+                                    className={`rounded-[var(--radius-md)] border px-3 py-2 text-sm font-semibold ${internal.provider === key ? 'border-[var(--tenant-primary)] bg-[var(--tenant-primary)]/10 text-[var(--tenant-primary)]' : 'border-[var(--border-default)]'}`}
+                                >
+                                    {provider.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    <div>
+                        <label className="block text-xs font-semibold mb-1">مفتاح {providers[internal.provider]?.label ?? 'API'}</label>
+                        <div className="flex gap-2">
+                            <div className="relative flex-1">
+                                <KeyRound className="absolute start-3 top-2.5 h-4 w-4 text-[var(--text-muted)]" />
+                                <input
+                                    type="password"
+                                    dir="ltr"
+                                    autoComplete="off"
+                                    value={internalKey}
+                                    onChange={(e) => setInternalKey(e.target.value)}
+                                    placeholder={data.internal_api_key.configured ? `${data.internal_api_key.masked}` : internal.provider === 'openai' ? 'sk-proj-...' : 'sk-ant-...'}
+                                    className={`${field} ps-9`}
+                                />
+                            </div>
+                            <Button variant="outline" loading={testing} onClick={onTest}>اختبار</Button>
+                        </div>
+                        <p className="text-[11px] text-[var(--text-muted)] mt-1">المفتاح يُحفظ مشفّراً ولا يظهر مرة أخرى. عند تغيير المزوّد أدخل مفتاح المزوّد الجديد.</p>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-3">
+                        <div>
+                            <label className="block text-xs font-semibold mb-1">الموديل</label>
+                            <input dir="ltr" list="internal-models" value={internal.model ?? ''} onChange={(e) => set('internal.model', e.target.value)} className={field} />
+                            <datalist id="internal-models">{models.map((m) => <option key={m} value={m} />)}</datalist>
+                        </div>
+                        <div>
+                            <label className="block text-xs font-semibold mb-1">عمق التحليل</label>
+                            <select value={internal.effort ?? 'medium'} onChange={(e) => set('internal.effort', e.target.value)} className={field}>
+                                {(data.catalog.internal_efforts ?? []).map((effort) => <option key={effort} value={effort}>{EFFORT_LABELS[effort] ?? effort}</option>)}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </Card>
+            <Card title="الحدود والتعليمات">
+                <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-3">
+                        <NumberField label="رسائل لكل موظف يومياً" value={internal.daily_messages_per_employee} onChange={(v) => set('internal.daily_messages_per_employee', v)} />
+                        <NumberField label="جولات الأدوات لكل رد" value={internal.max_tool_rounds} min={1} max={10} onChange={(v) => set('internal.max_tool_rounds', v)} />
+                        <NumberField label="أقصى طول للرد (توكن)" value={internal.max_output_tokens} onChange={(v) => set('internal.max_output_tokens', v)} />
+                        <NumberField label="رسائل الذاكرة في المحادثة" value={internal.history_window} onChange={(v) => set('internal.history_window', v)} />
+                    </div>
+                    <TextArea
+                        label="تعليمات إضافية لسالم"
+                        placeholder="مثال: الهدف الشهري 40 صفقة. ركّز على المتابعات المتأخرة. استخدم اللهجة السعودية."
+                        value={internal.custom_rules ?? ''}
+                        onChange={(v) => set('internal.custom_rules', v)}
+                    />
+                    <div className="rounded-[var(--radius-md)] bg-[var(--surface-secondary)] p-3 text-[11px] leading-6 text-[var(--text-secondary)]">
+                        <b>ما يقدر سالم يسويه:</b> التقارير (عام، الفريق، السيارات، الماركات، المنصات والحملات، العملاء)، المطلوب اليوم والمتابعات المتأخرة، أسباب الرفض والخسارة، أداء الحملات.
+                        {enterprise ? ' + توقع الإيرادات والمبيعات، توقع نجاح حملة باسمها، وتقارير PDF للتحميل.' : ' التوقعات وتوقع الحملات وPDF تحتاج نسخة Enterprise (SITEKIT_EDITION=enterprise على السيرفر).'}
+                    </div>
+                </div>
+            </Card>
         </div>
     );
 };

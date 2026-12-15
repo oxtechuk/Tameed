@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useLayoutEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../api/client';
 
@@ -45,6 +45,15 @@ const DEFAULTS: BrandingData = {
     },
     safe_mode: false,
 };
+
+declare global {
+    interface Window {
+        __BOOT_BRANDING__?: BrandingData | null;
+    }
+}
+
+/** Branding inlined in the admin shell; undefined when missing (then the API request fills it). */
+const bootBranding = (): BrandingData | undefined => window.__BOOT_BRANDING__ ?? undefined;
 
 interface ThemeShieldContextType {
     branding: BrandingData;
@@ -155,6 +164,9 @@ export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             const res = await apiClient.get('/branding');
             return res.data?.data as BrandingData;
         },
+        // Inlined by the admin shell (AdminSpaController), so the first paint already has the tenant's colors and logo.
+        initialData: bootBranding(),
+        initialDataUpdatedAt: Date.now(),
         staleTime: 1000 * 60 * 5,
         retry: false,
     });
@@ -162,7 +174,8 @@ export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const branding = data ?? DEFAULTS;
     const childTheme = branding.child_theme ?? DEFAULTS.child_theme!;
 
-    useEffect(() => {
+    // Before paint, so custom child-theme CSS never shows a frame without it.
+    useLayoutEffect(() => {
         applyThemeToDOM(branding, safeMode);
     }, [branding, safeMode]);
 

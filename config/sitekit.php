@@ -19,6 +19,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Edition
+    |--------------------------------------------------------------------------
+    |
+    | "standard" or "enterprise". Set per client on the server (.env), never
+    | from the admin panel. Enterprise unlocks paid features such as the AI
+    | assistant's forecasts and downloadable PDF reports.
+    |
+    */
+
+    'edition' => env('SITEKIT_EDITION', 'standard'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Update Channel
     |--------------------------------------------------------------------------
     |

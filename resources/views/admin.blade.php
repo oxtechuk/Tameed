@@ -58,6 +58,12 @@
         ];
     @endphp
     <script>window.__ADMIN_SETTINGS__ = @json($adminSettings);</script>
+    {{-- Tenant branding before the first paint (no flash of the default colors/logo). --}}
+    <script>window.__BOOT_BRANDING__ = @json($bootBranding ?? null);</script>
+    @if (! empty($brandingCss))
+    {{-- html:root outranks the :root defaults of design-tokens.css, which load after this tag. --}}
+    <style id="tenant-boot-branding">html:root{@foreach ($brandingCss as $variable => $value){{ $variable }}:{{ $value }};@endforeach}</style>
+    @endif
     @viteReactRefresh
     @vite(['resources/react/admin/main.tsx'])
 </head>

@@ -36,6 +36,11 @@ class ModuleController extends ApiBaseController
                     return false;
                 }
 
+                // A module with a page for every employee (module.json "all_employees": true); its settings stay protected server-side.
+                if (! empty($module['all_employees'])) {
+                    return true;
+                }
+
                 try {
                     return $employee->hasPermissionTo("manage-module-{$module['key']}", 'employee');
                 } catch (\Throwable) {

@@ -14,12 +14,13 @@ class AssistantSettingRecord extends Model
 {
     protected $table = 'ai_assistant_settings';
 
-    protected $fillable = ['data', 'api_key'];
+    protected $fillable = ['data', 'api_key', 'internal_api_key'];
 
-    protected $hidden = ['api_key'];
+    protected $hidden = ['api_key', 'internal_api_key'];
 
     protected $casts = [
         'data' => 'array',
         'api_key' => 'encrypted',
+        'internal_api_key' => 'encrypted',
     ];
 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\AiAssistant\Http\Controllers\AdminAssistantController;
+use App\Modules\AiAssistant\Http\Controllers\InternalAssistantController;
 use App\Modules\AiAssistant\Http\Controllers\StoreAssistantController;
 use Illuminate\Support\Facades\Route;
 
@@ -25,4 +26,16 @@ Route::prefix('api/v1/modules/ai-assistant')
         Route::get('/conversations', [AdminAssistantController::class, 'conversations'])->name('conversations');
         Route::get('/conversations/{conversation}', [AdminAssistantController::class, 'conversation'])->name('conversations.show');
         Route::get('/stats', [AdminAssistantController::class, 'stats'])->name('stats');
+
+        // سالم: internal assistant of the admin and sales team (any active employee; access checked inside).
+        Route::prefix('internal')->name('internal.')->group(function () {
+            Route::get('/config', [InternalAssistantController::class, 'config'])->name('config');
+            Route::post('/chat', [InternalAssistantController::class, 'chat'])->middleware('throttle:30,1')->name('chat');
+            Route::get('/conversations', [InternalAssistantController::class, 'conversations'])->name('conversations');
+            Route::get('/conversations/{sessionId}', [InternalAssistantController::class, 'conversation'])->whereUuid('sessionId')->name('conversations.show');
+            Route::delete('/conversations/{sessionId}', [InternalAssistantController::class, 'destroyConversation'])->whereUuid('sessionId')->name('conversations.destroy');
+            Route::get('/reports', [InternalAssistantController::class, 'reports'])->name('reports');
+            Route::post('/reports', [InternalAssistantController::class, 'createReport'])->middleware('throttle:10,1')->name('reports.store');
+            Route::get('/reports/{report}/download', [InternalAssistantController::class, 'download'])->name('reports.download');
+        });
     });

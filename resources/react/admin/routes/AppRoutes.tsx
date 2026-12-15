@@ -43,7 +43,8 @@ const ReportsPage = React.lazy(() => import('../pages/ReportsPage').then(m => ({
 const ModulesPage = React.lazy(() => import('../pages/ModulesPage').then(m => ({ default: m.ModulesPage })));
 const UpdatesPage = React.lazy(() => import('../pages/UpdatesPage').then(m => ({ default: m.UpdatesPage })));
 const LogsPage = React.lazy(() => import('../pages/LogsPage').then(m => ({ default: m.LogsPage })));
-const AiAssistantPage = React.lazy(() => import('../pages/AiAssistantPage').then(m => ({ default: m.AiAssistantPage })));
+const SalemAssistantPage = React.lazy(() => import('../pages/SalemAssistantPage').then(m => ({ default: m.SalemAssistantPage })));
+const AiAssistantPage = React.lazy(() =>import('../pages/AiAssistantPage').then(m => ({ default: m.AiAssistantPage })));
 const WhatsAppPage = React.lazy(() => import('../pages/WhatsAppPage').then(m => ({ default: m.WhatsAppPage })));
 const WhatsAppConversationsPage = React.lazy(() => import('../pages/WhatsAppConversationsPage').then(m => ({ default: m.WhatsAppConversationsPage })));
 
@@ -495,6 +496,14 @@ export const AppRoutes: React.FC = () => {
                     element={
                         <Suspense fallback={<PageFallback />}>
                             <AiAssistantPage />
+                        </Suspense>
+                    }
+                />
+                <Route
+                    path="salem"
+                    element={
+                        <Suspense fallback={<PageFallback />}>
+                            <SalemAssistantPage />
                         </Suspense>
                     }
                 />

@@ -61,6 +61,7 @@ class StoreAssistantController extends ApiBaseController
             ->where('role', AssistantMessage::ROLE_MODEL)
             ->whereNotNull('content')
             ->where('created_at', '>=', today())
+            ->whereIn('conversation_id', AssistantConversation::query()->customer()->select('id'))
             ->count();
         if ($todayReplies >= (int) $settings->get('limits.daily_message_limit', 1000)) {
             return $this->respondError((string) $settings->get('unavailable_reply'), 503);
@@ -77,9 +78,15 @@ class StoreAssistantController extends ApiBaseController
      */
     public function converse(Request $request, array $validated, AssistantSettings $settings, AssistantRunner $runner, string $channel): array
     {
+        $sessionId = $validated['session_id'] ?? null;
+        // A session id never reaches an employee's internal (سالم) conversation.
+        if ($sessionId && AssistantConversation::query()->internal()->where('session_id', $sessionId)->exists()) {
+            $sessionId = null;
+        }
+
         $conversation = AssistantConversation::query()->firstOrCreate(
-            ['session_id' => $validated['session_id'] ?? (string) Str::uuid()],
-            ['channel' => $channel, 'locale' => app()->getLocale(), 'ip_hash' => hash('sha256', (string) $request->ip())],
+            ['session_id' => $sessionId ?? (string) Str::uuid()],
+            ['channel' => $channel, 'audience' => AssistantConversation::AUDIENCE_CUSTOMER, 'locale' => app()->getLocale(), 'ip_hash' => hash('sha256', (string) $request->ip())],
         );
 
         $conversation->page_context = array_filter((array) ($validated['context'] ?? []));

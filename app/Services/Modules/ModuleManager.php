@@ -7,6 +7,8 @@ namespace App\Services\Modules;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\PermissionRegistrar;
 
 class ModuleManager
 {
@@ -67,6 +69,25 @@ class ModuleManager
     public function enable(string $key): bool
     {
         return $this->setEnabledState($key, true);
+    }
+
+    public function install(string $key): bool
+    {
+        if (! $this->enable($key)) {
+            return false;
+        }
+
+        $this->migrate($key);
+
+        if (class_exists(Permission::class)) {
+            Permission::firstOrCreate([
+                'name' => "manage-module-{$key}",
+                'guard_name' => 'employee',
+            ]);
+            app(PermissionRegistrar::class)->forgetCachedPermissions();
+        }
+
+        return true;
     }
 
     public function disable(string $key): bool

@@ -110,6 +110,7 @@
       "whatsapp_conversations": "WhatsApp Conversations",
       "whatsapp_settings": "WhatsApp Settings",
       "ai_assistant": "AI Assistant",
+      "salem": "Salem – Personal assistant",
       "settings": "System Settings",
       "logs": "Security & Activity Logs"
     },
@@ -1107,6 +1108,7 @@
     "tab_tools": "Tools & Limits",
     "tab_playground": "Playground",
     "tab_conversations": "Conversations",
+    "tab_internal": "Salem (internal assistant)",
     "save_success": "Assistant settings saved",
     "test_success": "Connected ({{count}} models available)",
     "connect_title": "Gemini Connection",

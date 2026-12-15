@@ -22,7 +22,7 @@ class AiAssistantServiceProvider extends ServiceProvider
     {
         $this->app->singleton(AssistantSettings::class);
 
-        // Only Gemini for now; the driver is chosen from the settings once more providers exist.
+        // Customer assistant: Gemini (lowest token cost). The internal assistant (سالم) builds Claude/GPT via ProviderFactory.
         $this->app->bind(LlmProvider::class, fn ($app) => new GeminiProvider($app->make(AssistantSettings::class)));
     }
 
@@ -30,6 +30,7 @@ class AiAssistantServiceProvider extends ServiceProvider
     {
         $this->loadMigrationsFrom(__DIR__.'/database/migrations');
         $this->loadRoutesFrom(__DIR__.'/routes/api.php');
+        $this->loadViewsFrom(__DIR__.'/resources/views', 'ai-assistant');
 
         if ($this->app->runningInConsole()) {
             $this->commands([PruneConversationsCommand::class]);

@@ -202,16 +202,18 @@ const AdminLayoutInner: React.FC = () => {
 
     // Build module links: admins see all enabled modules; employees see enabled modules they have permission for (never settings).
     const enabledModuleLinks: { path: string; label: string; icon: React.ComponentType<{ className?: string }>; unread?: number }[] = (Array.isArray(modules) ? modules : [])
-        .filter((m: any) => m.enabled && m.admin?.path && (isAdmin || (can(`manage-module-${m.key}`) && !String(m.admin.path).includes('settings'))))
+        // ai-assistant passes for everyone: its internal assistant (سالم) is for every employee; its settings stay restricted below.
+        .filter((m: any) => m.enabled && m.admin?.path && (isAdmin || m.key === 'ai-assistant' || (can(`manage-module-${m.key}`) && !String(m.admin.path).includes('settings'))))
         .flatMap((m: any) => {
             const icon = MODULE_ICONS[m.key] ?? Blocks;
+            if (m.key === 'ai-assistant') {
+                const salem = { path: '/admin/salem', label: t('nav.items.salem'), icon: Sparkles };
+                return isAdmin || can(`manage-module-${m.key}`) ? [salem, { path: m.admin.path, label: t('nav.items.ai_assistant'), icon }] : [salem];
+            }
             if (m.key === 'whatsapp') {
                 return [
                     { path: '/admin/whatsapp/conversations', label: t('nav.items.whatsapp_conversations'), icon: MessageCircle },
                 ];
-            }
-            if (m.key === 'ai-assistant') {
-                return [{ path: m.admin.path, label: t('nav.items.ai_assistant'), icon }];
             }
             return [{ path: m.admin.path, label: m.admin.label ?? m.name, icon }];
         });

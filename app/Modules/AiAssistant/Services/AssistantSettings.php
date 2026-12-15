@@ -43,6 +43,17 @@ class AssistantSettings
         'search_cars', 'get_car', 'compare_cars', 'calculate_installment', 'list_offers', 'get_showroom_info', 'create_lead',
     ];
 
+    /** The internal assistant's fixed name (not editable from the admin). */
+    public const INTERNAL_NAME = 'سالم';
+
+    /** Providers of the internal assistant, with their default model. */
+    public const INTERNAL_PROVIDERS = [
+        'anthropic' => ['label' => 'Claude (Anthropic)', 'model' => 'claude-opus-5-5'],
+        'openai' => ['label' => 'ChatGPT (OpenAI)', 'model' => 'gpt-5'],
+    ];
+
+    public const INTERNAL_EFFORTS = ['low', 'medium', 'high'];
+
     private const LIST_KEYS = ['allowed_topics', 'blocked_topics', 'quick_replies', 'blocked_keywords'];
 
     private ?AssistantSettingRecord $record = null;
@@ -99,6 +110,20 @@ class AssistantSettings
                 'history_window' => 16,
             ],
             'retention_days' => 90,
+
+            // Internal assistant (سالم) for admins and sales: reads reports and CRM data, never customer-facing.
+            'internal' => [
+                'enabled' => true,
+                'provider' => 'anthropic',
+                'model' => self::INTERNAL_PROVIDERS['anthropic']['model'],
+                'effort' => 'medium',
+                'max_output_tokens' => 8000,
+                'allow_sales' => true,
+                'daily_messages_per_employee' => 100,
+                'max_tool_rounds' => 6,
+                'history_window' => 30,
+                'custom_rules' => '',
+            ],
         ];
     }
 
@@ -133,7 +158,7 @@ class AssistantSettings
     /**
      * @param  array<string, mixed>  $values
      */
-    public function update(array $values, ?string $apiKey = null): void
+    public function update(array $values, ?string $apiKey = null, ?string $internalApiKey = null): void
     {
         $record = $this->record();
         // Lists replace (not merge) so unchecking a topic actually removes it.
@@ -147,6 +172,9 @@ class AssistantSettings
         $record->data = $data;
         if ($apiKey !== null) {
             $record->api_key = $apiKey === '' ? null : $apiKey;
+        }
+        if ($internalApiKey !== null) {
+            $record->internal_api_key = $internalApiKey === '' ? null : $internalApiKey;
         }
         $record->save();
     }
@@ -174,6 +202,31 @@ class AssistantSettings
     public function isReady(): bool
     {
         return (bool) $this->get('enabled') && $this->hasApiKey();
+    }
+
+    public function internalApiKey(): ?string
+    {
+        $key = $this->record()->internal_api_key;
+
+        return $key !== null && $key !== '' ? $key : null;
+    }
+
+    public function hasInternalApiKey(): bool
+    {
+        return $this->internalApiKey() !== null;
+    }
+
+    public function maskedInternalApiKey(): ?string
+    {
+        $key = $this->internalApiKey();
+
+        return $key === null ? null : '••••'.substr($key, -4);
+    }
+
+    /** The internal assistant can answer: enabled and connected with a Claude/GPT key. */
+    public function isInternalReady(): bool
+    {
+        return (bool) $this->get('internal.enabled') && $this->hasInternalApiKey();
     }
 
     public function fresh(): self

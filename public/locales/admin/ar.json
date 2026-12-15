@@ -110,6 +110,7 @@
       "whatsapp_conversations": "محادثات واتساب",
       "whatsapp_settings": "إعدادات واتساب",
       "ai_assistant": "المساعد الذكي",
+      "salem": "سالم – مساعدك الشخصي",
       "settings": "إعدادات النظام",
       "logs": "سجل النشاط والأمان"
     },
@@ -1302,6 +1303,7 @@
     "tab_tools": "الأدوات والحدود",
     "tab_playground": "التجربة",
     "tab_conversations": "المحادثات",
+    "tab_internal": "سالم (المساعد الداخلي)",
     "save_success": "تم حفظ إعدادات المساعد",
     "test_success": "تم الاتصال بنجاح ({{count}} موديل متاح)",
     "connect_title": "ربط Gemini",

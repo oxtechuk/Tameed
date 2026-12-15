@@ -57,11 +57,11 @@ class AiAssistantReportSection extends ReportSection
 
     public function kpiValues(ReportFilters $filters): array
     {
-        $conversations = AssistantConversation::query()->whereBetween('created_at', $filters->range())->toBase()
+        $conversations = AssistantConversation::query()->customer()->whereBetween('created_at', $filters->range())->toBase()
             ->selectRaw('count(*) as total, sum(case when lead_id is not null then 1 else 0 end) as leads')
             ->first();
 
-        $messages = AssistantMessage::query()->whereBetween('created_at', $filters->range())->toBase()
+        $messages = AssistantMessage::query()->whereBetween('created_at', $filters->range())->whereIn('conversation_id', AssistantConversation::query()->customer()->select('id'))->toBase()
             ->selectRaw("sum(case when role = 'model' then 1 else 0 end) as replies,
                 avg(case when role = 'model' and latency_ms > 0 then latency_ms end) as latency,
                 sum(case when guard_flags is not null then 1 else 0 end) as flagged,
@@ -83,7 +83,7 @@ class AiAssistantReportSection extends ReportSection
 
     public function details(ReportFilters $filters): array
     {
-        $channels = AssistantConversation::query()->whereBetween('ai_conversations.created_at', $filters->range())->toBase()
+        $channels = AssistantConversation::query()->where('ai_conversations.audience', AssistantConversation::AUDIENCE_CUSTOMER)->whereBetween('ai_conversations.created_at', $filters->range())->toBase()
             ->leftJoin('leads', 'leads.id', '=', 'ai_conversations.lead_id')
             ->selectRaw("ai_conversations.channel, count(*) as total, coalesce(sum(ai_conversations.messages_count), 0) as messages,
                 sum(case when ai_conversations.lead_id is not null then 1 else 0 end) as leads,
@@ -92,7 +92,7 @@ class AiAssistantReportSection extends ReportSection
             ->get();
 
         $day = ReportMetrics::day('created_at');
-        $daily = AssistantMessage::query()->whereBetween('created_at', $filters->range())->where('role', 'model')->toBase()
+        $daily = AssistantMessage::query()->whereBetween('created_at', $filters->range())->where('role', 'model')->whereIn('conversation_id', AssistantConversation::query()->customer()->select('id'))->toBase()
             ->selectRaw("{$day} as day, count(*) as total")
             ->groupByRaw($day)
             ->orderBy('day')
