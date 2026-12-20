@@ -7,12 +7,14 @@ namespace App\Modules\AiAssistant\Http\Controllers;
 use App\Http\Api\Contracts\ApiResponse;
 use App\Http\Controllers\Api\ApiBaseController;
 use App\Models\Employee;
+use App\Modules\AiAssistant\Insights\ExcelReportBuilder;
 use App\Modules\AiAssistant\Insights\PdfReportBuilder;
 use App\Modules\AiAssistant\Models\AssistantConversation;
 use App\Modules\AiAssistant\Models\AssistantMessage;
 use App\Modules\AiAssistant\Models\AssistantReport;
 use App\Modules\AiAssistant\Services\AssistantSettings;
 use App\Modules\AiAssistant\Services\InternalAssistant;
+use App\Modules\AiAssistant\Services\SalemBriefing;
 use App\Modules\AiAssistant\Tools\ToolContext;
 use App\Services\Edition;
 use Carbon\CarbonImmutable;
@@ -23,12 +25,12 @@ use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * سالم for employees: chat, own conversation history, PDF reports (enterprise).
- * Conversations and reports are private to the employee who created them.
+ * سالم for employees: chat, own conversation history, daily suggestions, Excel exports (all editions)
+ * and PDF reports (enterprise). Conversations and files are private to the employee who created them.
  */
 class InternalAssistantController extends ApiBaseController
 {
-    public function config(Request $request, AssistantSettings $settings, InternalAssistant $assistant): ApiResponse
+    public function config(Request $request, AssistantSettings $settings, InternalAssistant $assistant, ExcelReportBuilder $excel): ApiResponse
     {
         $employee = $this->employee($request);
         $canUse = $assistant->canUse($employee);
@@ -45,6 +47,7 @@ class InternalAssistantController extends ApiBaseController
             'replies_today' => $canUse ? $assistant->repliesToday($employee) : 0,
             'daily_limit' => (int) $settings->get('internal.daily_messages_per_employee'),
             'report_kinds' => $enterprise ? PdfReportBuilder::KINDS : [],
+            'export_sections' => $canUse ? $excel->availableSections($employee, $assistant->canViewAll($employee)) : [],
             'suggestions' => array_values(array_filter([
                 'إيه المطلوب مني النهارده؟',
                 'لخّص أداء آخر 30 يوم مقارنة باللي قبله',
@@ -69,7 +72,7 @@ class InternalAssistantController extends ApiBaseController
             return $this->respondError('سالم غير متاح لحسابك.', 403);
         }
         if (! $settings->isInternalReady()) {
-            return $this->respondError('سالم غير مفعّل بعد: أضف مفتاح Claude أو OpenAI من إعدادات المساعد.', 422);
+            return $this->respondError('سالم غير مفعّل بعد: اختر Gemini (بنفس مفتاح مساعد العملاء) أو أضف مفتاح Claude أو OpenAI من إعدادات المساعد.', 422);
         }
         if ($assistant->dailyLimitReached($employee)) {
             return $this->respondError('وصلت للحد اليومي من الرسائل مع سالم. يتجدد غداً.', 429);
@@ -142,6 +145,7 @@ class InternalAssistantController extends ApiBaseController
                 'id' => $report->id,
                 'title' => $report->title,
                 'kind' => $report->kind,
+                'format' => $report->format(),
                 'params' => $report->params,
                 'size' => $report->size,
                 'employee' => $report->employee?->name,
@@ -183,7 +187,49 @@ class InternalAssistantController extends ApiBaseController
             $validated['title'] ?? null,
         );
 
-        return $this->respondCreated(['id' => $report->id, 'title' => $report->title, 'url' => $report->downloadUrl(), 'size' => $report->size], 'تم إنشاء التقرير');
+        return $this->respondCreated(['id' => $report->id, 'title' => $report->title, 'format' => $report->format(), 'url' => $report->downloadUrl(), 'size' => $report->size], 'تم إنشاء التقرير');
+    }
+
+    /**
+     * Excel workbook of report sections and/or the leads list (every edition, every employee who may use سالم).
+     */
+    public function createExport(Request $request, InternalAssistant $assistant, AssistantSettings $settings, ExcelReportBuilder $builder): ApiResponse
+    {
+        $employee = $this->employee($request);
+        if (! $assistant->canUse($employee)) {
+            return $this->respondError('سالم غير متاح لحسابك.', 403);
+        }
+
+        $canViewAll = $assistant->canViewAll($employee);
+        $validated = $request->validate([
+            'sections' => ['required', 'array', 'min:1', 'max:12'],
+            'sections.*' => ['string', Rule::in(array_keys($builder->availableSections($employee, $canViewAll)))],
+            'period_days' => ['nullable', 'integer', 'between:1,1095'],
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'title' => ['nullable', 'string', 'max:150'],
+        ]);
+
+        $to = isset($validated['to']) ? CarbonImmutable::parse($validated['to']) : CarbonImmutable::today();
+        $from = isset($validated['from']) ? CarbonImmutable::parse($validated['from']) : $to->subDays((int) ($validated['period_days'] ?? 30) - 1);
+
+        $context = new ToolContext(new AssistantConversation, $settings, $employee, $canViewAll);
+        $report = $builder->build($employee, null, $context->reportFilters($from, $to), $canViewAll, $validated['sections'], $validated['title'] ?? null);
+
+        return $this->respondCreated(['id' => $report->id, 'title' => $report->title, 'format' => $report->format(), 'url' => $report->downloadUrl(), 'size' => $report->size], 'تم إنشاء ملف Excel');
+    }
+
+    /**
+     * "سالم يقترح": what needs attention now (no model call).
+     */
+    public function briefing(Request $request, InternalAssistant $assistant, SalemBriefing $briefing): ApiResponse
+    {
+        $employee = $this->employee($request);
+        if (! $assistant->canUse($employee)) {
+            return $this->respondError('سالم غير متاح لحسابك.', 403);
+        }
+
+        return $this->respondSuccess($briefing->for($employee, $assistant->canViewAll($employee)));
     }
 
     public function download(Request $request, AssistantReport $report): StreamedResponse
@@ -196,8 +242,8 @@ class InternalAssistantController extends ApiBaseController
             abort(404, 'الملف لم يعد موجوداً.');
         }
 
-        return Storage::disk('local')->download($report->path, 'salem-report-'.$report->id.'-'.$report->created_at?->format('Y-m-d').'.pdf', [
-            'Content-Type' => 'application/pdf',
+        return Storage::disk('local')->download($report->path, $report->downloadName(), [
+            'Content-Type' => $report->mimeType(),
         ]);
     }
 

@@ -13,8 +13,10 @@ use App\Modules\WhatsApp\Models\WhatsAppMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Permission;
+use Tests\RequiresModule;
 use Tests\TestCase;
 
+#[RequiresModule('WhatsApp')]
 class WhatsAppNotesTest extends TestCase
 {
     use RefreshDatabase;

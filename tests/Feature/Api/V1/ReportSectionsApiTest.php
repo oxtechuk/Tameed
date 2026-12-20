@@ -17,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Spatie\Permission\Models\Permission;
+use Tests\RequiresModule;
 use Tests\TestCase;
 
 class ReportSectionsApiTest extends TestCase
@@ -71,6 +72,8 @@ class ReportSectionsApiTest extends TestCase
         $this->assertNotContains('approved', ReportMetrics::wonStatuses());
     }
 
+    #[RequiresModule('WhatsApp')]
+    #[RequiresModule('AiAssistant')]
     public function test_admin_sees_every_section_including_enabled_modules(): void
     {
         $keys = collect($this->actingAs($this->admin, 'employee')->getJson(route('api.v1.reports.sections'))
@@ -229,6 +232,8 @@ class ReportSectionsApiTest extends TestCase
         $this->assertSame([3, 2], [$kpis['leads']['value'], $kpis['leads_converted']['value']]);
     }
 
+    #[RequiresModule('WhatsApp')]
+    #[RequiresModule('AiAssistant')]
     public function test_whatsapp_and_ai_assistant_sections(): void
     {
         $conversation = WhatsAppConversation::create(['phone' => '966551234567', 'assigned_to' => $this->sales->id, 'status' => 'pending', 'tags' => ['تمويل']]);

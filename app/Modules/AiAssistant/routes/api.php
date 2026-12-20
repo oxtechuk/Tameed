@@ -37,5 +37,7 @@ Route::prefix('api/v1/modules/ai-assistant')
             Route::get('/reports', [InternalAssistantController::class, 'reports'])->name('reports');
             Route::post('/reports', [InternalAssistantController::class, 'createReport'])->middleware('throttle:10,1')->name('reports.store');
             Route::get('/reports/{report}/download', [InternalAssistantController::class, 'download'])->name('reports.download');
+            Route::post('/exports', [InternalAssistantController::class, 'createExport'])->middleware('throttle:10,1')->name('exports.store');
+            Route::get('/briefing', [InternalAssistantController::class, 'briefing'])->name('briefing');
         });
     });

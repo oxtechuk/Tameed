@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Marketplace\MarketplaceController;
 use App\Http\Controllers\Api\V1\ActivityLogController as V1ActivityLogController;
 use App\Http\Controllers\Api\V1\AuthController as V1AuthController;
 use App\Http\Controllers\Api\V1\BookingController as V1BookingController;
@@ -34,6 +35,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::middleware('throttle:60,1')->group(function () {
         Route::post('/system/updates/notify', [SystemUpdateController::class, 'notify'])->name('system.updates.notify');
         Route::post('/system/updates/callback', [SystemUpdateController::class, 'callback'])->name('system.updates.callback');
+    });
+
+    // Module marketplace (base project only, licensed client projects download modules from here).
+    Route::prefix('marketplace')->name('marketplace.')->middleware('throttle:30,1')->group(function () {
+        Route::get('/modules', [MarketplaceController::class, 'catalog'])->name('modules');
+        Route::get('/modules/{key}/download', [MarketplaceController::class, 'download'])->name('modules.download');
     });
 
     // Cookie-based SPA authentication for employees (call /sanctum/csrf-cookie first).
@@ -215,6 +222,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('logs/blocked-ips/{blockedIp}', [V1ActivityLogController::class, 'unblockIp'])->name('logs.blocked-ips.destroy');
 
         Route::get('modules', [V1ModuleController::class, 'index'])->name('modules.index');
+        Route::get('modules/marketplace', [V1ModuleController::class, 'marketplace'])->name('modules.marketplace');
+        Route::post('modules/{key}/download', [V1ModuleController::class, 'download'])->middleware('throttle:10,1')->name('modules.download');
+        Route::delete('modules/{key}', [V1ModuleController::class, 'remove'])->name('modules.remove');
         Route::post('modules/{key}/enable', [V1ModuleController::class, 'enable'])->name('modules.enable');
         Route::post('modules/{key}/disable', [V1ModuleController::class, 'disable'])->name('modules.disable');
 

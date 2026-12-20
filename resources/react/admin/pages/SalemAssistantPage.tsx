@@ -1,58 +1,77 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Crown, Download, FileText, MessageSquarePlus, Send, Sparkles, Trash2 } from 'lucide-react';
+import {
+    AlarmClock,
+    ArrowUp,
+    CheckCircle2,
+    Crown,
+    Download,
+    FileSpreadsheet,
+    FileText,
+    Lightbulb,
+    Lock,
+    MessageSquarePlus,
+    MessagesSquare,
+    Sparkles,
+    Target,
+    Trash2,
+    TrendingDown,
+    TrendingUp,
+    UserPlus,
+} from 'lucide-react';
 import { apiClient } from '../api/client';
-import { Card } from '../../shared/components/ui/Card';
-import { Button } from '../../shared/components/ui/Button';
-import { ReportChartCard } from '../components/reports/ReportCharts';
-import { formatValue, type ReportChart, type ReportKpi } from '../components/reports/types';
+import { useAuth } from '../context/AuthContext';
+import {
+    type BriefingItem,
+    type Dict,
+    downloadFile,
+    FileTypeIcon,
+    Markdown,
+    ResultCard,
+    SALEM_BASE as BASE,
+    SALEM_KEYS as KEYS,
+    type SalemConfig,
+    salemErrorText as errorText,
+    useSalemChat,
+    useSalemConfig,
+} from '../components/salem/SalemChat';
 
-type Dict = Record<string, any>;
+const field = 'w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-primary)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-hidden focus:border-[var(--tenant-primary)]';
+const panel = 'rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-primary)] shadow-[var(--shadow-xs)]';
 
-interface SalemConfig {
-    name: string;
-    available: boolean;
-    ready: boolean;
-    is_admin: boolean;
-    enterprise: boolean;
-    can_view_all: boolean;
-    provider: string | null;
-    replies_today: number;
-    daily_limit: number;
-    report_kinds: Record<string, string>;
-    suggestions: string[];
-}
+const BRIEFING_KEY = ['admin', 'salem', 'briefing'];
 
-interface ChatLine {
-    role: 'user' | 'model';
-    content: string;
-    cards?: Dict[];
-}
-
-const BASE = '/modules/ai-assistant/internal';
-const KEYS = {
-    config: ['admin', 'salem', 'config'],
-    conversations: ['admin', 'salem', 'conversations'],
-    reports: ['admin', 'salem', 'reports'],
+const TONES: Record<BriefingItem['tone'], { icon: React.ElementType; box: string; value: string }> = {
+    danger: { icon: AlarmClock, box: 'bg-rose-50 text-rose-600', value: 'text-rose-700' },
+    warning: { icon: TrendingDown, box: 'bg-amber-50 text-amber-600', value: 'text-amber-700' },
+    info: { icon: UserPlus, box: 'bg-sky-50 text-sky-600', value: 'text-sky-700' },
+    success: { icon: TrendingUp, box: 'bg-emerald-50 text-emerald-600', value: 'text-emerald-700' },
 };
 
-const errorText = (e: unknown) => (e as any)?.response?.data?.message || (e as Error)?.message || 'Error';
-const field = 'w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-primary)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-hidden focus:border-[var(--tenant-primary)]';
+const PERIODS: { days: number; label: string }[] = [
+    { days: 7, label: 'آخر 7 أيام' },
+    { days: 30, label: 'آخر 30 يوم' },
+    { days: 90, label: 'آخر 3 شهور' },
+    { days: 365, label: 'آخر سنة' },
+];
+
+const greeting = (): string => {
+    const hour = new Date().getHours();
+    return hour < 12 ? 'صباح الخير' : 'مساء الخير';
+};
 
 /**
- * سالم: personal assistant of the admin and sales team (reads reports, CRM and campaigns).
+ * سالم: personal assistant of the admin and sales team (reads reports, CRM and campaigns),
+ * with daily suggestions, Excel exports (every edition) and PDF reports (enterprise).
  */
 export const SalemAssistantPage: React.FC = () => {
     const queryClient = useQueryClient();
-    const [sessionId, setSessionId] = useState<string | null>(null);
-    const [lines, setLines] = useState<ChatLine[]>([]);
+    const { user } = useAuth();
+    const { sessionId, lines, ask, startNew, open, isSending } = useSalemChat();
     const [input, setInput] = useState('');
     const endRef = useRef<HTMLDivElement>(null);
 
-    const { data: config, isLoading } = useQuery({
-        queryKey: KEYS.config,
-        queryFn: async (): Promise<SalemConfig> => (await apiClient.get(`${BASE}/config`)).data.data,
-    });
+    const { data: config, isLoading } = useSalemConfig();
 
     const { data: conversations = [] } = useQuery({
         queryKey: KEYS.conversations,
@@ -60,26 +79,11 @@ export const SalemAssistantPage: React.FC = () => {
         enabled: !!config?.available,
     });
 
-    const send = useMutation({
-        mutationFn: async (message: string) => (await apiClient.post(`${BASE}/chat`, { message, session_id: sessionId })).data.data,
-        onSuccess: (res) => {
-            setSessionId(res.session_id);
-            setLines((l) => [...l, { role: 'model', content: res.reply ?? '', cards: res.cards ?? [] }]);
-            queryClient.invalidateQueries({ queryKey: KEYS.conversations });
-            queryClient.invalidateQueries({ queryKey: KEYS.config });
-            if ((res.cards ?? []).some((card: Dict) => card.type === 'file')) {
-                queryClient.invalidateQueries({ queryKey: KEYS.reports });
-            }
-        },
-        onError: (e) => setLines((l) => [...l, { role: 'model', content: `⚠️ ${errorText(e)}` }]),
-    });
-
-    const open = useMutation({
-        mutationFn: async (id: string) => (await apiClient.get(`${BASE}/conversations/${id}`)).data.data,
-        onSuccess: (res) => {
-            setSessionId(res.session_id);
-            setLines((res.messages ?? []).map((m: Dict) => ({ role: m.role, content: m.content ?? '', cards: m.cards ?? [] })));
-        },
+    const { data: briefing = [], isLoading: briefingLoading } = useQuery({
+        queryKey: BRIEFING_KEY,
+        queryFn: async (): Promise<BriefingItem[]> => (await apiClient.get(`${BASE}/briefing`)).data.data,
+        enabled: !!config?.available,
+        staleTime: 5 * 60 * 1000,
     });
 
     const remove = useMutation({
@@ -92,19 +96,10 @@ export const SalemAssistantPage: React.FC = () => {
 
     useEffect(() => {
         endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    }, [lines, send.isPending]);
-
-    const startNew = () => {
-        setSessionId(null);
-        setLines([]);
-    };
+    }, [lines, isSending]);
 
     const submit = (text?: string) => {
-        const message = (text ?? input).trim();
-        if (!message || send.isPending) return;
-        setLines((l) => [...l, { role: 'user', content: message }]);
-        setInput('');
-        send.mutate(message);
+        if (config?.ready && ask(text ?? input)) setInput('');
     };
 
     if (isLoading || !config) {
@@ -117,365 +112,368 @@ export const SalemAssistantPage: React.FC = () => {
 
     if (!config.available) {
         return (
-            <Card title={config.name}>
+            <div className={`${panel} p-6`}>
                 <p className="text-sm text-[var(--text-secondary)]">المساعد الشخصي غير متاح لحسابك. تواصل مع مدير النظام.</p>
-            </Card>
+            </div>
         );
     }
 
+    const firstName = (user?.name ?? '').trim().split(/\s+/)[0] ?? '';
+    const usage = config.daily_limit > 0 ? Math.min(100, Math.round((config.replies_today / config.daily_limit) * 100)) : 0;
+
     return (
         <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div>
-                    <h1 className="text-xl font-bold text-[var(--text-primary)] flex items-center gap-2">
-                        <Sparkles className="h-6 w-6 text-[var(--tenant-primary)]" /> {config.name}
-                        <span className="text-sm font-normal text-[var(--text-secondary)]">مساعدك الشخصي</span>
-                    </h1>
-                    <p className="text-xs text-[var(--text-secondary)] mt-1">
-                        {config.can_view_all ? 'يقرأ أرقام الشركة كاملة' : 'يقرأ أرقامك وطلباتك فقط'}
-                        {config.provider ? ` · ${config.provider}` : ''} · {config.replies_today}/{config.daily_limit} رسالة اليوم
-                    </p>
+            {/* Hero */}
+            <div className="relative overflow-hidden rounded-[var(--radius-lg)] bg-gradient-to-br from-[var(--tenant-primary)] via-[var(--tenant-primary)] to-slate-900 p-5 text-white shadow-[var(--shadow-xs)]">
+                <svg className="pointer-events-none absolute inset-0 h-full w-full opacity-15" viewBox="0 0 600 140" preserveAspectRatio="none" aria-hidden="true">
+                    <circle cx="80" cy="20" r="70" stroke="white" strokeWidth="1.2" strokeDasharray="4 5" fill="none" />
+                    <circle cx="30" cy="120" r="40" stroke="white" strokeWidth="1.2" fill="none" />
+                    <path d="M0 110 C120 80 220 130 340 100 S520 70 600 90" stroke="white" strokeWidth="1.5" fill="none" />
+                </svg>
+                <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                    <div className="flex items-center gap-3">
+                        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25 backdrop-blur-sm">
+                            <Sparkles className="h-6 w-6" />
+                        </span>
+                        <div>
+                            <h1 className="text-xl font-bold">{config.name} <span className="text-sm font-normal text-white/75">مساعدك الشخصي</span></h1>
+                            <p className="mt-0.5 text-xs text-white/75">
+                                {config.can_view_all ? 'يقرأ أرقام الشركة كاملة' : 'يقرأ أرقامك وعملاءك وطلباتك فقط'}
+                                {config.provider ? ` · ${config.provider}` : ''}
+                            </p>
+                        </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <div className="min-w-[10rem] rounded-xl bg-white/10 px-3 py-2 ring-1 ring-white/15">
+                            <div className="flex items-center justify-between text-[11px] text-white/80">
+                                <span>رسائل اليوم</span>
+                                <span className="font-semibold text-white">{config.replies_today}/{config.daily_limit}</span>
+                            </div>
+                            <div className="mt-1.5 h-1.5 rounded-full bg-white/20">
+                                <div className="h-1.5 rounded-full bg-white" style={{ width: `${usage}%` }} />
+                            </div>
+                        </div>
+                        <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${config.enterprise ? 'bg-gradient-to-r from-amber-300 to-yellow-400 text-amber-950' : 'bg-white/15 text-white ring-1 ring-white/20'}`}>
+                            <Crown className="h-3.5 w-3.5" /> {config.enterprise ? 'Enterprise' : 'Standard'}
+                        </span>
+                    </div>
                 </div>
-                {config.enterprise && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-violet-100 text-violet-800">
-                        <Crown className="h-4 w-4" /> Enterprise
-                    </span>
-                )}
             </div>
 
             {!config.ready && (
-                <div className="rounded-[var(--radius-md)] px-4 py-2.5 text-xs bg-amber-50 text-amber-800">
+                <div className="rounded-[var(--radius-md)] border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
                     {config.is_admin
-                        ? 'سالم غير مفعّل بعد: أضف مفتاح Claude أو OpenAI من المساعد الذكي ← تبويب "سالم".'
-                        : 'سالم غير مفعّل بعد. اطلب من مدير النظام تفعيله.'}
+                        ? 'سالم غير مفعّل بعد: من المساعد الذكي ← تبويب "سالم" اختر Gemini (بنفس مفتاح مساعد العملاء) أو أضف مفتاح Claude أو OpenAI. الاقتراحات وملفات Excel شغالة من غيره.'
+                        : 'المحادثة مع سالم غير مفعّلة بعد. الاقتراحات وملفات Excel متاحة لك.'}
                 </div>
             )}
 
-            <div className="grid lg:grid-cols-4 gap-4">
-                <div className="space-y-4 lg:col-span-1">
-                    <Card padding="none">
-                        <div className="p-3 border-b border-[var(--border-default)]">
-                            <Button className="w-full" variant="outline" icon={<MessageSquarePlus className="h-4 w-4" />} onClick={startNew}>
-                                محادثة جديدة
-                            </Button>
-                        </div>
-                        <div className="max-h-[420px] overflow-y-auto divide-y divide-[var(--border-default)]">
-                            {conversations.length === 0 && <p className="p-4 text-center text-xs text-[var(--text-muted)]">لا توجد محادثات سابقة</p>}
-                            {conversations.map((c) => (
-                                <div key={c.session_id} className={`group flex items-start gap-2 p-3 text-xs hover:bg-[var(--surface-secondary)] ${sessionId === c.session_id ? 'bg-[var(--surface-secondary)]' : ''}`}>
-                                    <button className="flex-1 text-start min-w-0" onClick={() => open.mutate(c.session_id)}>
-                                        <p className="font-semibold truncate text-[var(--text-primary)]">{c.title || 'محادثة'}</p>
-                                        <p className="text-[var(--text-muted)] mt-0.5">{c.last_activity_at ? new Date(c.last_activity_at).toLocaleString('ar-EG') : ''}</p>
-                                    </button>
-                                    <button
-                                        title="حذف"
-                                        className="opacity-0 group-hover:opacity-100 text-[var(--text-muted)] hover:text-rose-600"
-                                        onClick={() => window.confirm('حذف المحادثة؟') && remove.mutate(c.session_id)}
-                                    >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
-                    </Card>
-                    {config.enterprise && <ReportsPanel kinds={config.report_kinds} disabled={!config.ready} />}
-                </div>
-
-                <Card className="lg:col-span-3" padding="none">
-                    <div className="h-[calc(100vh-260px)] min-h-[440px] overflow-y-auto p-4 space-y-4 bg-[var(--surface-secondary)]">
-                        {lines.length === 0 && (
-                            <div className="max-w-xl mx-auto text-center pt-10">
-                                <Sparkles className="h-10 w-10 mx-auto text-[var(--tenant-primary)]" />
-                                <p className="mt-3 text-sm font-semibold text-[var(--text-primary)]">أهلاً، أنا {config.name}. اسألني عن أرقامك، طلباتك، أسباب الرفض، أو الحملات.</p>
-                                <div className="mt-5 flex flex-wrap justify-center gap-2">
-                                    {config.suggestions.map((s) => (
-                                        <button
-                                            key={s}
-                                            disabled={!config.ready}
-                                            onClick={() => submit(s)}
-                                            className="rounded-full border border-[var(--border-default)] bg-[var(--surface-primary)] px-3 py-1.5 text-xs hover:border-[var(--tenant-primary)] disabled:opacity-50"
-                                        >
-                                            {s}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                        {lines.map((line, i) => (
-                            <div key={i} className={`flex ${line.role === 'user' ? 'justify-start' : 'justify-end'}`}>
-                                <div
-                                    className={`max-w-[92%] rounded-2xl px-4 py-3 text-sm ${
-                                        line.role === 'user'
-                                            ? 'bg-[var(--tenant-primary)] text-white whitespace-pre-wrap'
-                                            : 'bg-[var(--surface-primary)] text-[var(--text-primary)] border border-[var(--border-default)] w-full'
-                                    }`}
-                                >
-                                    {line.role === 'user' ? line.content : <Markdown text={line.content} />}
-                                    {(line.cards ?? []).map((card, c) => (
-                                        <ResultCard key={c} card={card} />
-                                    ))}
-                                </div>
+            <div className="grid gap-4 xl:grid-cols-12">
+                {/* Conversations */}
+                <aside className={`${panel} order-2 flex flex-col overflow-hidden xl:order-1 xl:col-span-3 xl:h-[calc(100vh-15rem)]`}>
+                    <div className="border-b border-[var(--border-default)] p-3">
+                        <button type="button" onClick={startNew}
+                            className="flex w-full items-center justify-center gap-2 rounded-[var(--radius-md)] bg-[var(--tenant-primary)] px-3 py-2 text-xs font-bold text-white hover:brightness-110">
+                            <MessageSquarePlus className="h-4 w-4" /> محادثة جديدة
+                        </button>
+                    </div>
+                    <p className="flex items-center gap-1.5 px-4 pt-3 pb-1 text-[11px] font-semibold text-[var(--text-muted)]">
+                        <MessagesSquare className="h-3.5 w-3.5" /> المحادثات السابقة
+                    </p>
+                    <div className="max-h-72 flex-1 overflow-y-auto px-2 pb-2 xl:max-h-none">
+                        {conversations.length === 0 && <p className="p-4 text-center text-xs text-[var(--text-muted)]">لا توجد محادثات سابقة</p>}
+                        {conversations.map((c) => (
+                            <div key={c.session_id}
+                                className={`group flex items-start gap-2 rounded-[var(--radius-md)] px-2.5 py-2 text-xs hover:bg-[var(--surface-secondary)] ${sessionId === c.session_id ? 'bg-[var(--surface-secondary)] ring-1 ring-[var(--border-default)]' : ''}`}>
+                                <button className="min-w-0 flex-1 text-start" onClick={() => open.mutate(c.session_id)}>
+                                    <p className="truncate font-semibold text-[var(--text-primary)]">{c.title || 'محادثة'}</p>
+                                    <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">{c.last_activity_at ? new Date(c.last_activity_at).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }) : ''}</p>
+                                </button>
+                                <button title="حذف" className="text-[var(--text-muted)] opacity-0 hover:text-rose-600 group-hover:opacity-100"
+                                    onClick={() => window.confirm('حذف المحادثة؟') && remove.mutate(c.session_id)}>
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                </button>
                             </div>
                         ))}
-                        {send.isPending && (
-                            <div className="flex justify-end">
-                                <div className="rounded-2xl px-4 py-3 text-xs bg-[var(--surface-primary)] border border-[var(--border-default)] text-[var(--text-muted)] animate-pulse">
-                                    {config.name} يراجع البيانات…
+                    </div>
+                </aside>
+
+                {/* Chat */}
+                <section className={`${panel} order-1 flex flex-col overflow-hidden xl:order-2 xl:col-span-6 h-[calc(100vh-15rem)] min-h-[520px]`}>
+                    <div className="flex-1 overflow-y-auto bg-[var(--surface-secondary)]/60 p-4">
+                        {lines.length === 0 ? (
+                            <div className="mx-auto max-w-2xl space-y-5 pt-2">
+                                <div>
+                                    <h2 className="text-2xl font-bold text-[var(--text-primary)]">{greeting()}{firstName ? ` يا ${firstName}` : ''} 👋</h2>
+                                    <p className="mt-1 text-sm text-[var(--text-secondary)]">ده اللي محتاج انتباهك النهارده، اضغط على أي كارت وسالم يشرحلك ويقترح الخطوة الجاية.</p>
+                                </div>
+
+                                <div>
+                                    <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[var(--text-secondary)]">
+                                        <Lightbulb className="h-4 w-4 text-amber-500" /> سالم يقترح
+                                    </p>
+                                    <div className="grid gap-2.5 sm:grid-cols-2">
+                                        {briefingLoading && [0, 1, 2, 3].map((i) => <div key={i} className="h-24 animate-pulse rounded-[var(--radius-md)] bg-[var(--surface-primary)]" />)}
+                                        {briefing.map((item) => <BriefingCard key={item.key} item={item} disabled={!config.ready} onAsk={() => submit(item.prompt)} />)}
+                                        {!briefingLoading && briefing.length === 1 && (
+                                            <div className="flex items-center gap-2 rounded-[var(--radius-md)] border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+                                                <CheckCircle2 className="h-5 w-5 shrink-0" /> مفيش متابعات أو مهام متأخرة. شغل نضيف!
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <p className="mb-2 text-xs font-bold text-[var(--text-secondary)]">اسأل سالم</p>
+                                    <div className="flex flex-wrap gap-2">
+                                        {config.suggestions.map((s) => (
+                                            <button key={s} disabled={!config.ready} onClick={() => submit(s)}
+                                                className="rounded-full border border-[var(--border-default)] bg-[var(--surface-primary)] px-3 py-1.5 text-xs hover:border-[var(--tenant-primary)] hover:text-[var(--tenant-primary)] disabled:opacity-50">
+                                                {s}
+                                            </button>
+                                        ))}
+                                        <button disabled={!config.ready} onClick={() => submit('اعملي ملف Excel بأداء آخر 30 يوم وقائمة العملاء')}
+                                            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:border-emerald-400 disabled:opacity-50">
+                                            <FileSpreadsheet className="h-3.5 w-3.5" /> اعملي ملف Excel
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
+                        ) : (
+                            <div className="space-y-4">
+                                {lines.map((line, i) => (
+                                    <div key={i} className={`flex ${line.role === 'user' ? 'justify-start' : 'justify-end'}`}>
+                                        {line.role === 'model' && (
+                                            <span className="order-2 ms-2 mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--tenant-primary)]/10">
+                                                <Sparkles className="h-3.5 w-3.5 text-[var(--tenant-primary)]" />
+                                            </span>
+                                        )}
+                                        <div className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm ${
+                                            line.role === 'user'
+                                                ? 'bg-[var(--tenant-primary)] text-white whitespace-pre-wrap'
+                                                : 'w-full border border-[var(--border-default)] bg-[var(--surface-primary)] text-[var(--text-primary)]'
+                                        }`}>
+                                            {line.role === 'user' ? line.content : <Markdown text={line.content} />}
+                                            {(line.cards ?? []).map((card, c) => <ResultCard key={c} card={card} />)}
+                                        </div>
+                                    </div>
+                                ))}
+                                {isSending && (
+                                    <div className="flex justify-end">
+                                        <div className="animate-pulse rounded-2xl border border-[var(--border-default)] bg-[var(--surface-primary)] px-4 py-3 text-xs text-[var(--text-muted)]">
+                                            {config.name} يراجع البيانات…
+                                        </div>
+                                    </div>
+                                )}
+                                <div ref={endRef} />
+                            </div>
                         )}
-                        <div ref={endRef} />
                     </div>
-                    <div className="flex gap-2 p-3 border-t border-[var(--border-default)]">
-                        <textarea
-                            rows={1}
-                            value={input}
-                            disabled={!config.ready}
-                            onChange={(e) => setInput(e.target.value)}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' && !e.shiftKey) {
-                                    e.preventDefault();
-                                    submit();
-                                }
-                            }}
-                            placeholder={`اسأل ${config.name}…`}
-                            className={`${field} resize-none`}
-                        />
-                        <Button onClick={() => submit()} loading={send.isPending} disabled={!config.ready} icon={<Send className="h-4 w-4" />}>
-                            إرسال
-                        </Button>
+
+                    <div className="border-t border-[var(--border-default)] p-3">
+                        <div className="flex items-end gap-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-primary)] p-2 focus-within:border-[var(--tenant-primary)]">
+                            <textarea
+                                rows={2}
+                                value={input}
+                                disabled={!config.ready}
+                                maxLength={4000}
+                                onChange={(e) => setInput(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !e.shiftKey) {
+                                        e.preventDefault();
+                                        submit();
+                                    }
+                                }}
+                                placeholder={`اسأل ${config.name} عن أرقامك، عملائك، أو اطلب ملف Excel / PDF…`}
+                                className="flex-1 resize-none bg-transparent px-1 text-sm text-[var(--text-primary)] focus:outline-hidden disabled:opacity-50"
+                            />
+                            <button type="button" onClick={() => submit()} disabled={!config.ready || isSending || !input.trim()} aria-label="إرسال"
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--tenant-primary)] text-white hover:brightness-110 disabled:opacity-40">
+                                <ArrowUp className="h-4 w-4" />
+                            </button>
+                        </div>
+                        <p className="mt-1.5 text-center text-[10px] text-[var(--text-muted)]">الردود مولّدة بالذكاء الاصطناعي من بيانات النظام، راجع الأرقام المهمة قبل القرار.</p>
                     </div>
-                </Card>
+                </section>
+
+                {/* Files */}
+                <aside className="order-3 space-y-4 xl:col-span-3 xl:h-[calc(100vh-15rem)] xl:overflow-y-auto">
+                    <ExcelExportCard config={config} />
+                    <PdfReportCard config={config} />
+                    <FilesCard />
+                </aside>
             </div>
         </div>
     );
 };
 
-/* ------------------------------------------------------------------ PDF reports (enterprise) */
+/* ------------------------------------------------------------------ suggestions */
 
-const ReportsPanel: React.FC<{ kinds: Record<string, string>; disabled: boolean }> = ({ kinds, disabled }) => {
+const BriefingCard: React.FC<{ item: BriefingItem; disabled: boolean; onAsk: () => void }> = ({ item, disabled, onAsk }) => {
+    const tone = TONES[item.tone] ?? TONES.info;
+    const Icon = item.key === 'win_rate' ? Target : tone.icon;
+
+    return (
+        <button type="button" onClick={onAsk} disabled={disabled}
+            className="group flex items-start gap-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-primary)] p-3 text-start transition hover:border-[var(--tenant-primary)] hover:shadow-sm disabled:cursor-default disabled:hover:border-[var(--border-default)] disabled:hover:shadow-none">
+            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone.box}`}>
+                <Icon className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+                <span className="flex items-baseline gap-2">
+                    <span className={`text-xl font-bold ${tone.value}`}>{item.value === null ? '—' : item.key === 'win_rate' ? `${item.value}%` : item.value}</span>
+                    <span className="truncate text-xs font-semibold text-[var(--text-primary)]">{item.title}</span>
+                </span>
+                <span className="mt-0.5 block text-[11px] text-[var(--text-muted)]">{item.hint}</span>
+                {!disabled && <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--tenant-primary)] opacity-80 group-hover:opacity-100"><Sparkles className="h-3 w-3" /> اسأل سالم</span>}
+            </span>
+        </button>
+    );
+};
+
+/* ------------------------------------------------------------------ Excel (every edition) */
+
+const ExcelExportCard: React.FC<{ config: SalemConfig }> = ({ config }) => {
     const queryClient = useQueryClient();
+    const sections = config.export_sections ?? {};
+    const defaults = useMemo(() => ['overview', 'leads'].filter((key) => key in sections), [sections]);
+    const [selected, setSelected] = useState<string[]>(defaults);
+    const [days, setDays] = useState(30);
+    const [error, setError] = useState<string | null>(null);
+
+    const create = useMutation({
+        mutationFn: async () => (await apiClient.post(`${BASE}/exports`, { sections: selected, period_days: days })).data.data,
+        onSuccess: (file) => {
+            setError(null);
+            queryClient.invalidateQueries({ queryKey: KEYS.reports });
+            downloadFile(file.url, file.title, 'xlsx');
+        },
+        onError: (e) => setError(errorText(e)),
+    });
+
+    const toggle = (key: string) => setSelected((list) => (list.includes(key) ? list.filter((k) => k !== key) : [...list, key]));
+
+    return (
+        <div className={`${panel} p-4`}>
+            <div className="mb-3 flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50"><FileSpreadsheet className="h-5 w-5 text-emerald-600" /></span>
+                <div>
+                    <p className="text-sm font-bold text-[var(--text-primary)]">ملف Excel</p>
+                    <p className="text-[11px] text-[var(--text-muted)]">{config.can_view_all ? 'بيانات الشركة' : 'بياناتك أنت فقط'} · كل ورقة جدول</p>
+                </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+                {Object.entries(sections).map(([key, label]) => (
+                    <button key={key} type="button" onClick={() => toggle(key)}
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${selected.includes(key) ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:border-emerald-300'}`}>
+                        {selected.includes(key) && '✓ '}{label}
+                    </button>
+                ))}
+            </div>
+            <select value={days} onChange={(e) => setDays(Number(e.target.value))} className={`${field} mt-3 text-xs`}>
+                {PERIODS.map((p) => <option key={p.days} value={p.days}>{p.label}</option>)}
+            </select>
+            <button type="button" onClick={() => create.mutate()} disabled={selected.length === 0 || create.isPending}
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-[var(--radius-md)] bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">
+                {create.isPending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <Download className="h-4 w-4" />}
+                تحميل Excel
+            </button>
+            {error && <p className="mt-2 text-xs text-rose-700">{error}</p>}
+        </div>
+    );
+};
+
+/* ------------------------------------------------------------------ PDF (enterprise) */
+
+const PdfReportCard: React.FC<{ config: SalemConfig }> = ({ config }) => {
+    const queryClient = useQueryClient();
+    const kinds = config.report_kinds ?? {};
     const [kind, setKind] = useState(Object.keys(kinds)[0] ?? 'forecast');
     const [months, setMonths] = useState(3);
     const [error, setError] = useState<string | null>(null);
-
-    const { data: reports = [] } = useQuery({
-        queryKey: KEYS.reports,
-        queryFn: async (): Promise<Dict[]> => (await apiClient.get(`${BASE}/reports`)).data.data,
-    });
 
     const create = useMutation({
         mutationFn: async () => (await apiClient.post(`${BASE}/reports`, { kind, months_ahead: months })).data.data,
         onSuccess: (report) => {
             setError(null);
             queryClient.invalidateQueries({ queryKey: KEYS.reports });
-            downloadFile(report.url, report.title);
+            downloadFile(report.url, report.title, 'pdf');
         },
         onError: (e) => setError(errorText(e)),
     });
 
-    return (
-        <Card title="تقارير PDF" subtitle="توقعات الإيرادات والأداء، جاهزة للتحميل">
-            <div className="space-y-3">
-                <select value={kind} onChange={(e) => setKind(e.target.value)} className={field}>
-                    {Object.entries(kinds).map(([key, label]) => (
-                        <option key={key} value={key}>{label}</option>
-                    ))}
-                </select>
-                <div className="flex items-center gap-2 text-xs">
-                    <span className="whitespace-nowrap">توقع لـ</span>
-                    <input type="number" min={1} max={12} value={months} onChange={(e) => setMonths(Math.min(12, Math.max(1, Number(e.target.value))))} className={field} />
-                    <span>شهر</span>
+    if (!config.enterprise) {
+        return (
+            <div className={`${panel} relative overflow-hidden p-4`}>
+                <div className="flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50"><FileText className="h-5 w-5 text-rose-600" /></span>
+                    <div className="flex-1">
+                        <p className="text-sm font-bold text-[var(--text-primary)]">تقارير PDF والتوقعات</p>
+                        <p className="text-[11px] text-[var(--text-muted)]">توقع الإيراد والمبيعات وتقرير جاهز للإدارة</p>
+                    </div>
+                    <Lock className="h-4 w-4 text-[var(--text-muted)]" />
                 </div>
-                <Button className="w-full" loading={create.isPending} disabled={disabled} icon={<FileText className="h-4 w-4" />} onClick={() => create.mutate()}>
-                    إنشاء وتحميل
-                </Button>
-                {error && <p className="text-xs text-rose-700">{error}</p>}
-                <div className="divide-y divide-[var(--border-default)]">
-                    {reports.slice(0, 8).map((r) => (
-                        <button key={r.id} onClick={() => downloadFile(r.url, r.title)} className="w-full flex items-center gap-2 py-2 text-start text-xs hover:text-[var(--tenant-primary)]">
-                            <Download className="h-3.5 w-3.5 shrink-0" />
-                            <span className="flex-1 truncate">{r.title}</span>
-                            <span className="text-[var(--text-muted)]">{r.created_at ? new Date(r.created_at).toLocaleDateString('ar-EG') : ''}</span>
-                        </button>
-                    ))}
+                <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-300 to-yellow-400 px-2.5 py-1 text-[11px] font-bold text-amber-950">
+                    <Crown className="h-3.5 w-3.5" /> متاحة في نسخة Enterprise
+                </p>
+            </div>
+        );
+    }
+
+    return (
+        <div className={`${panel} p-4`}>
+            <div className="mb-3 flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50"><FileText className="h-5 w-5 text-rose-600" /></span>
+                <div>
+                    <p className="text-sm font-bold text-[var(--text-primary)]">تقرير PDF</p>
+                    <p className="text-[11px] text-[var(--text-muted)]">ملخص الأداء مع التوقعات</p>
                 </div>
             </div>
-        </Card>
+            <select value={kind} onChange={(e) => setKind(e.target.value)} className={`${field} text-xs`}>
+                {Object.entries(kinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+            <div className="mt-2 flex items-center gap-2 text-xs">
+                <span className="whitespace-nowrap">توقع لـ</span>
+                <input type="number" min={1} max={12} value={months} onChange={(e) => setMonths(Math.min(12, Math.max(1, Number(e.target.value))))} className={`${field} text-xs`} />
+                <span>شهر</span>
+            </div>
+            <button type="button" onClick={() => create.mutate()} disabled={!config.ready || create.isPending}
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-[var(--radius-md)] bg-rose-600 px-3 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50">
+                {create.isPending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <Download className="h-4 w-4" />}
+                إنشاء وتحميل PDF
+            </button>
+            {error && <p className="mt-2 text-xs text-rose-700">{error}</p>}
+        </div>
     );
 };
 
-/** Downloads through the authenticated axios client (session cookie), then saves the blob. */
-const downloadFile = async (url: string, title: string) => {
-    const response = await apiClient.get(url, { responseType: 'blob' });
-    const href = URL.createObjectURL(response.data as Blob);
-    const link = document.createElement('a');
-    link.href = href;
-    link.download = `${title}.pdf`;
-    link.click();
-    URL.revokeObjectURL(href);
-};
+/* ------------------------------------------------------------------ generated files */
 
-/* ------------------------------------------------------------------ result cards */
-
-const VERDICTS: Record<string, { label: string; className: string }> = {
-    likely_success: { label: 'متوقع تنجح', className: 'bg-emerald-100 text-emerald-800' },
-    likely_underperform: { label: 'متوقع أداء ضعيف', className: 'bg-rose-100 text-rose-800' },
-    uncertain: { label: 'غير محسومة', className: 'bg-amber-100 text-amber-800' },
-};
-const CONFIDENCE: Record<string, string> = { high: 'ثقة عالية', medium: 'ثقة متوسطة', low: 'ثقة منخفضة' };
-
-const ResultCard: React.FC<{ card: Dict }> = ({ card }) => {
-    if (card.type === 'file') {
-        return (
-            <button
-                onClick={() => downloadFile(card.url, card.title)}
-                className="mt-3 flex w-full items-center gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--surface-secondary)] p-3 text-start hover:border-[var(--tenant-primary)]"
-            >
-                <FileText className="h-8 w-8 text-rose-600 shrink-0" />
-                <span className="flex-1">
-                    <span className="block text-sm font-semibold">{card.title}</span>
-                    <span className="block text-[11px] text-[var(--text-muted)]">PDF · {Math.max(1, Math.round((card.size ?? 0) / 1024))} KB</span>
-                </span>
-                <Download className="h-4 w-4" />
-            </button>
-        );
-    }
-
-    if (card.type === 'kpis' && Array.isArray(card.kpis)) {
-        return (
-            <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {(card.kpis as ReportKpi[]).slice(0, 8).map((kpi) => (
-                    <div key={kpi.key} className="rounded-lg bg-[var(--surface-secondary)] p-2">
-                        <p className="text-[10px] text-[var(--text-muted)]">{kpi.label}</p>
-                        <p className="text-sm font-bold">{formatValue(kpi.value, kpi.format)}</p>
-                        {kpi.change !== null && (
-                            <p className={`text-[10px] ${(kpi.change >= 0) !== kpi.lower_is_better ? 'text-emerald-700' : 'text-rose-700'}`}>
-                                {kpi.change >= 0 ? '▲' : '▼'} {Math.abs(kpi.change)}{kpi.format === 'percent' ? ' نقطة' : '%'}
-                            </p>
-                        )}
-                    </div>
-                ))}
-            </div>
-        );
-    }
-
-    if (card.type === 'forecast') {
-        const chart: ReportChart = {
-            key: 'forecast',
-            title: card.title,
-            type: 'line',
-            format: card.is_money ? 'money' : 'number',
-            // One continuous line (actual months, then forecast months); the bands open where the forecast starts.
-            series: [
-                { key: 'value', label: 'فعلي ← متوقع' },
-                { key: 'low', label: 'أدنى متوقع' },
-                { key: 'high', label: 'أعلى متوقع' },
-            ],
-            points: [
-                ...(card.history ?? []).map((p: Dict) => ({ label: p.month, values: { value: p.value, low: p.value, high: p.value } })),
-                ...(card.forecast ?? []).map((p: Dict) => ({ label: `${p.month} (توقع)`, values: { value: p.value, low: p.low, high: p.high } })),
-            ],
-        };
-
-        return (
-            <div className="mt-3">
-                <ReportChartCard chart={chart} />
-                <p className="mt-1 text-[11px] text-[var(--text-muted)]">{CONFIDENCE[card.confidence] ?? ''} · النطاق يغطي ~80% من الاحتمالات</p>
-            </div>
-        );
-    }
-
-    if (card.type === 'bars' && Array.isArray(card.bars) && card.bars.length > 0) {
-        const max = Math.max(1, ...card.bars.map((b: Dict) => Number(b.value) || 0));
-        return (
-            <div className="mt-3 space-y-1.5 rounded-lg bg-[var(--surface-secondary)] p-3">
-                <p className="text-xs font-semibold mb-2">{card.title}</p>
-                {card.bars.map((bar: Dict) => (
-                    <div key={bar.label} className="flex items-center gap-2 text-[11px]">
-                        <span className="w-40 shrink-0 truncate">{bar.label}</span>
-                        <div className="flex-1 h-2.5 rounded bg-[var(--surface-primary)]">
-                            <div className={`h-2.5 rounded ${bar.highlight ? 'bg-rose-500' : 'bg-[var(--tenant-primary)]'}`} style={{ width: `${(Number(bar.value) / max) * 100}%` }} />
-                        </div>
-                        <span className="w-8 text-end font-semibold">{bar.value}</span>
-                    </div>
-                ))}
-            </div>
-        );
-    }
-
-    if (card.type === 'campaign_outlook') {
-        const verdict = VERDICTS[card.verdict] ?? VERDICTS.uncertain;
-        return (
-            <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-[var(--surface-secondary)] p-3 text-xs">
-                <span className="font-semibold" dir="ltr">{card.campaign}</span>
-                <span className={`rounded-full px-2.5 py-0.5 font-semibold ${verdict.className}`}>{verdict.label}</span>
-                <span>احتمال النجاح: <b>{card.probability}%</b></span>
-                <span>نسبة الإغلاق المتوقعة: <b>{card.expected_win_rate}%</b></span>
-                <span className="text-[var(--text-muted)]">{CONFIDENCE[card.confidence] ?? ''}</span>
-            </div>
-        );
-    }
-
-    return null;
-};
-
-/* ------------------------------------------------------------------ minimal markdown (no HTML injection) */
-
-const inline = (text: string): React.ReactNode[] =>
-    text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, i) => {
-        if (part.startsWith('**') && part.endsWith('**')) return <strong key={i}>{part.slice(2, -2)}</strong>;
-        if (part.startsWith('`') && part.endsWith('`')) return <code key={i} className="rounded bg-[var(--surface-secondary)] px-1 text-[12px]">{part.slice(1, -1)}</code>;
-        return <React.Fragment key={i}>{part}</React.Fragment>;
+const FilesCard: React.FC = () => {
+    const { data: files = [] } = useQuery({
+        queryKey: KEYS.reports,
+        queryFn: async (): Promise<Dict[]> => (await apiClient.get(`${BASE}/reports`)).data.data,
     });
 
-const Markdown: React.FC<{ text: string }> = ({ text }) => {
-    const blocks: React.ReactNode[] = [];
-    const rows = text.split('\n');
-
-    for (let i = 0; i < rows.length; i++) {
-        const row = rows[i];
-        const trimmed = row.trim();
-
-        if (trimmed.startsWith('|') && rows[i + 1]?.trim().match(/^\|?\s*:?-{2,}/)) {
-            const cells = (r: string) => r.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
-            const head = cells(row);
-            const body: string[][] = [];
-            i += 2;
-            while (i < rows.length && rows[i].trim().startsWith('|')) body.push(cells(rows[i++]));
-            i--;
-            blocks.push(
-                <div key={blocks.length} className="my-2 overflow-x-auto">
-                    <table className="w-full text-xs border-collapse">
-                        <thead>
-                            <tr>{head.map((h, k) => <th key={k} className="border border-[var(--border-default)] bg-[var(--surface-secondary)] px-2 py-1 text-start">{inline(h)}</th>)}</tr>
-                        </thead>
-                        <tbody>
-                            {body.map((r, k) => (
-                                <tr key={k}>{r.map((c, j) => <td key={j} className="border border-[var(--border-default)] px-2 py-1">{inline(c)}</td>)}</tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            );
-            continue;
-        }
-
-        if (/^#{1,4}\s/.test(trimmed)) {
-            blocks.push(<p key={blocks.length} className="font-bold mt-3 mb-1">{inline(trimmed.replace(/^#+\s/, ''))}</p>);
-        } else if (/^([-*•]|\d+[.)])\s/.test(trimmed)) {
-            blocks.push(
-                <div key={blocks.length} className="flex gap-2 ps-1 leading-7">
-                    <span className="text-[var(--tenant-primary)]">{/^\d/.test(trimmed) ? trimmed.match(/^\d+/)?.[0] + '.' : '•'}</span>
-                    <span>{inline(trimmed.replace(/^([-*•]|\d+[.)])\s/, ''))}</span>
-                </div>
-            );
-        } else if (trimmed === '') {
-            blocks.push(<div key={blocks.length} className="h-2" />);
-        } else {
-            blocks.push(<p key={blocks.length} className="leading-7">{inline(row)}</p>);
-        }
-    }
-
-    return <div>{blocks}</div>;
+    return (
+        <div className={`${panel} p-4`}>
+            <p className="mb-2 text-sm font-bold text-[var(--text-primary)]">ملفاتي</p>
+            {files.length === 0 && <p className="py-3 text-center text-xs text-[var(--text-muted)]">لسه مفيش ملفات. اطلب ملف من سالم أو استخدم الأزرار فوق.</p>}
+            <div className="divide-y divide-[var(--border-default)]">
+                {files.slice(0, 12).map((file) => (
+                    <button key={file.id} type="button" onClick={() => downloadFile(file.url, file.title, file.format === 'xlsx' ? 'xlsx' : 'pdf')}
+                        className="flex w-full items-center gap-2.5 py-2 text-start text-xs hover:text-[var(--tenant-primary)]">
+                        <FileTypeIcon format={file.format} className="h-5 w-5" />
+                        <span className="min-w-0 flex-1">
+                            <span className="block truncate font-semibold">{file.title}</span>
+                            <span className="block text-[10px] text-[var(--text-muted)]">
+                                {file.format === 'xlsx' ? 'Excel' : 'PDF'} · {file.created_at ? new Date(file.created_at).toLocaleDateString('ar-EG') : ''}
+                            </span>
+                        </span>
+                        <Download className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+                    </button>
+                ))}
+            </div>
+        </div>
+    );
 };

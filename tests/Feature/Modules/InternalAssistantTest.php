@@ -6,12 +6,15 @@ namespace Tests\Feature\Modules;
 
 use App\Models\Booking;
 use App\Models\Employee;
+use App\Models\Lead;
+use App\Models\LeadNote;
 use App\Modules\AiAssistant\Contracts\LlmProvider;
 use App\Modules\AiAssistant\Insights\BusinessInsights;
 use App\Modules\AiAssistant\Insights\Forecaster;
 use App\Modules\AiAssistant\Models\AssistantConversation;
 use App\Modules\AiAssistant\Models\AssistantReport;
 use App\Modules\AiAssistant\Providers\AnthropicProvider;
+use App\Modules\AiAssistant\Providers\GeminiProvider;
 use App\Modules\AiAssistant\Providers\OpenAiProvider;
 use App\Modules\AiAssistant\Providers\ProviderFactory;
 use App\Modules\AiAssistant\Services\AssistantSettings;
@@ -22,8 +25,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Permission;
+use Tests\RequiresModule;
 use Tests\TestCase;
 
+#[RequiresModule('AiAssistant')]
 class InternalAssistantTest extends TestCase
 {
     use RefreshDatabase;
@@ -112,6 +118,25 @@ class InternalAssistantTest extends TestCase
         $this->assertSame(AssistantConversation::AUDIENCE_INTERNAL, $conversation->audience);
         $this->assertSame($sales->id, $conversation->employee_id);
         $this->assertSame('كم طلب عندي؟', $conversation->title);
+    }
+
+    public function test_all_time_reports_start_at_the_first_booking(): void
+    {
+        $this->connect();
+        $admin = Employee::factory()->admin()->create();
+        Booking::factory()->assignedTo($admin)->create(['created_at' => now()->subYears(4)]);
+        Booking::factory()->assignedTo($admin)->create();
+
+        $this->llm->queue($this->toolCall('get_report', ['section' => 'overview', 'all_time' => true]));
+        $this->llm->queue($this->text('ملخص كل الفترة.'));
+
+        $this->actingAs($admin, 'employee')
+            ->postJson(route('api.v1.ai-assistant.internal.chat'), ['message' => 'لخص التقرير لكل الفترة'])
+            ->assertOk();
+
+        $toolResult = $this->toolResult(1);
+        $this->assertSame(now()->subYears(4)->toDateString(), $toolResult['range']['from']);
+        $this->assertNotNull(collect($toolResult['kpis'])->first(fn (array $kpi) => $kpi['value'] === 2), 'All time should count both bookings.');
     }
 
     public function test_conversations_are_private_to_their_employee(): void
@@ -274,6 +299,110 @@ class InternalAssistantTest extends TestCase
 
         $this->actingAs($owner, 'employee')->get($url)->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->actingAs(Employee::factory()->create(), 'employee')->get($url)->assertNotFound();
+    }
+
+    /**
+     * @return array<string, mixed> the tool result the model received in the given request
+     */
+    private function toolResult(int $call): array
+    {
+        return $this->llm->calls[$call]['contents'][2]['parts'][0]['functionResponse']['response']['result'];
+    }
+
+    private function salesWithLeads(): Employee
+    {
+        Permission::findOrCreate('manage-leads', 'employee');
+        $sales = Employee::factory()->create();
+        $sales->givePermissionTo('manage-leads');
+
+        return $sales;
+    }
+
+    public function test_lead_profile_returns_the_reps_own_lead_with_notes_and_requests(): void
+    {
+        $this->connect();
+        $sales = $this->salesWithLeads();
+        $other = Employee::factory()->create();
+
+        $lead = Lead::factory()->assignedTo($sales)->create(['client_name' => 'خالد العتيبي', 'client_phone' => '0551112233']);
+        Booking::factory()->assignedTo($sales)->status('waiting_documents')->create(['client_phone' => '0551112233', 'follow_up_at' => now()->subDays(2)]);
+        Booking::factory()->assignedTo($other)->create(['client_phone' => '0551112233']);
+        LeadNote::create(['lead_id' => $lead->id, 'employee_id' => $sales->id, 'body' => 'العميل طلب يأجل للشهر الجاي', 'source' => 'manual']);
+
+        // Searched by phone in another format: +966 and spaces.
+        $this->llm->queue($this->toolCall('lead_profile', ['query' => '+966 55 111 2233']));
+        $this->llm->queue($this->text('خالد في انتظار المستندات.'));
+
+        $this->actingAs($sales, 'employee')
+            ->postJson(route('api.v1.ai-assistant.internal.chat'), ['message' => 'لخّص وضع خالد'])
+            ->assertOk()
+            ->assertJsonPath('data.cards.0.type', 'lead')
+            ->assertJsonPath('data.cards.0.lead_id', $lead->id)
+            ->assertJsonPath('data.cards.0.bookings', 1);
+
+        $result = $this->toolResult(1);
+        $this->assertSame($lead->id, $result['lead']['lead_id']);
+        $this->assertSame('assigned_to_you_only', $result['bookings_scope']);
+        $this->assertCount(1, $result['bookings'], 'Another rep\'s request for the same client stays hidden.');
+        $this->assertTrue($result['follow_up']['follow_up_overdue']);
+        $this->assertSame('العميل طلب يأجل للشهر الجاي', $result['notes'][0]['body']);
+    }
+
+    public function test_lead_profile_hides_other_reps_leads_and_lists_ambiguous_matches(): void
+    {
+        $this->connect();
+        $sales = $this->salesWithLeads();
+        $other = Employee::factory()->create();
+        $foreign = Lead::factory()->assignedTo($other)->create(['client_name' => 'سعد الحربي']);
+        Lead::factory()->assignedTo($sales)->create(['client_name' => 'محمد سالم']);
+        Lead::factory()->assignedTo($sales)->create(['client_name' => 'محمد فهد']);
+
+        $this->llm->queue($this->toolCall('lead_profile', ['lead_id' => $foreign->id]));
+        $this->llm->queue($this->text('مش متاح.'));
+        $this->actingAs($sales, 'employee')->postJson(route('api.v1.ai-assistant.internal.chat'), ['message' => 'وضع سعد؟'])->assertOk();
+        $this->assertSame('العميل غير موجود أو غير مسند إليك.', $this->toolResult(1)['error']);
+
+        $this->llm->queue($this->toolCall('lead_profile', ['query' => 'محمد']));
+        $this->llm->queue($this->text('تقصد مين؟'));
+        $this->actingAs($sales, 'employee')->postJson(route('api.v1.ai-assistant.internal.chat'), ['message' => 'وضع محمد؟'])->assertOk();
+        $result = $this->toolResult(3);
+        $this->assertTrue($result['multiple_matches']);
+        $this->assertCount(2, $result['matches']);
+
+        // Without the leads permission the tool refuses, even for the rep's own data.
+        $noAccess = Employee::factory()->create();
+        $this->llm->queue($this->toolCall('lead_profile', ['query' => 'محمد']));
+        $this->llm->queue($this->text('مش متاح.'));
+        $this->actingAs($noAccess, 'employee')->postJson(route('api.v1.ai-assistant.internal.chat'), ['message' => 'وضع محمد؟'])->assertOk();
+        $this->assertSame('لا تملك صلاحية الاطلاع على ملفات العملاء.', $this->toolResult(5)['error']);
+    }
+
+    public function test_salem_runs_on_the_store_gemini_key_without_a_separate_key(): void
+    {
+        $admin = Employee::factory()->admin()->create();
+
+        // Only the customer assistant's Gemini key is set.
+        $this->actingAs($admin, 'employee')->putJson(route('api.v1.ai-assistant.settings.update'), [
+            'api_key' => 'AIza-store-key-4321',
+            'settings' => ['internal' => ['provider' => 'gemini', 'model' => 'gemini-flash-latest']],
+        ])->assertOk()
+            ->assertJsonPath('data.internal_ready', true)
+            ->assertJsonPath('data.internal_api_key.configured', false)
+            ->assertJsonPath('data.catalog.internal_providers.gemini.shares_store_key', true);
+
+        $settings = app(AssistantSettings::class)->fresh();
+        $this->assertSame('AIza-store-key-4321', $settings->internalProviderKey());
+        $this->assertInstanceOf(GeminiProvider::class, (new ProviderFactory)->make('gemini', null));
+
+        $this->llm->queue($this->text('أهلاً، أنا سالم.'));
+        $this->actingAs(Employee::factory()->create(), 'employee')
+            ->postJson(route('api.v1.ai-assistant.internal.chat'), ['message' => 'هلا'])
+            ->assertOk()
+            ->assertJsonPath('data.reply', 'أهلاً، أنا سالم.');
+
+        // Claude still needs its own key: switching to it without one turns سالم off.
+        $settings->update(['internal' => ['provider' => 'anthropic']]);
+        $this->assertFalse($settings->fresh()->isInternalReady());
     }
 
     public function test_admin_sets_internal_provider_without_exposing_the_key(): void

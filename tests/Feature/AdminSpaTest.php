@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class AdminSpaTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_admin_spa_routes_render_admin_view(): void
     {
         $this->withoutVite();

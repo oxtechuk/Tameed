@@ -31,6 +31,10 @@
 !/storage/framework/views/.gitignore
 !/storage/logs/.gitignore
 /storage/pail
+/storage/app/mpdf-tmp/
+/storage/app/sitekit-modules/
+/storage/app/sitekit-modules-previous/
+/storage/app/private/marketplace/
 /vendor
 _ide_helper.php
 Homestead.json

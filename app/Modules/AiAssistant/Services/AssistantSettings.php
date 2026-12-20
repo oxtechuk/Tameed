@@ -46,10 +46,14 @@ class AssistantSettings
     /** The internal assistant's fixed name (not editable from the admin). */
     public const INTERNAL_NAME = 'سالم';
 
-    /** Providers of the internal assistant, with their default model. */
+    /**
+     * Providers of the internal assistant, with their default model.
+     * "shares_store_key": uses the customer assistant's Gemini key instead of a separate one.
+     */
     public const INTERNAL_PROVIDERS = [
-        'anthropic' => ['label' => 'Claude (Anthropic)', 'model' => 'claude-opus-5-5'],
-        'openai' => ['label' => 'ChatGPT (OpenAI)', 'model' => 'gpt-5'],
+        'anthropic' => ['label' => 'Claude (Anthropic)', 'model' => 'claude-opus-5-5', 'shares_store_key' => false],
+        'openai' => ['label' => 'ChatGPT (OpenAI)', 'model' => 'gpt-5', 'shares_store_key' => false],
+        'gemini' => ['label' => 'Gemini (Google)', 'model' => 'gemini-flash-latest', 'shares_store_key' => true],
     ];
 
     public const INTERNAL_EFFORTS = ['low', 'medium', 'high'];
@@ -223,10 +227,22 @@ class AssistantSettings
         return $key === null ? null : '••••'.substr($key, -4);
     }
 
-    /** The internal assistant can answer: enabled and connected with a Claude/GPT key. */
+    /** Gemini reuses the store assistant's key; Claude and GPT need their own. */
+    public function internalUsesStoreKey(): bool
+    {
+        return (bool) (self::INTERNAL_PROVIDERS[(string) $this->get('internal.provider')]['shares_store_key'] ?? false);
+    }
+
+    /** The key سالم sends to its current provider. */
+    public function internalProviderKey(): ?string
+    {
+        return $this->internalUsesStoreKey() ? $this->apiKey() : $this->internalApiKey();
+    }
+
+    /** The internal assistant can answer: enabled and its provider has a key. */
     public function isInternalReady(): bool
     {
-        return (bool) $this->get('internal.enabled') && $this->hasInternalApiKey();
+        return (bool) $this->get('internal.enabled') && $this->internalProviderKey() !== null;
     }
 
     public function fresh(): self

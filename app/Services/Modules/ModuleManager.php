@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Modules;
 
+use App\Models\ModuleRegistry;
+use App\Services\Edition;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
@@ -12,11 +14,31 @@ use Spatie\Permission\PermissionRegistrar;
 
 class ModuleManager
 {
+    public const DISTRIBUTION_MARKETPLACE = 'marketplace';
+
+    /** Keys added to module.json in memory only (never written back). */
+    private const RUNTIME_KEYS = ['path', 'directory', 'requires_enterprise', 'available'];
+
     private string $modulesPath;
 
     public function __construct(?string $modulesPath = null)
     {
         $this->modulesPath = $modulesPath ?: app_path('Modules');
+    }
+
+    public function path(): string
+    {
+        return $this->modulesPath;
+    }
+
+    /**
+     * Modules published on the marketplace (module.json "distribution": "marketplace").
+     *
+     * @return Collection<string, array<string, mixed>>
+     */
+    public function marketplaceModules(): Collection
+    {
+        return $this->all()->filter(fn (array $m) => $m['distribution'] === self::DISTRIBUTION_MARKETPLACE);
     }
 
     /**
@@ -41,7 +63,13 @@ class ModuleManager
 
                 if (is_array($manifest) && isset($manifest['key'])) {
                     $manifest['path'] = $directory;
-                    $manifest['enabled'] = (bool) ($manifest['enabled'] ?? true);
+                    $manifest['directory'] = basename($directory);
+                    // "marketplace": not shipped with core releases, downloaded from the base project.
+                    $manifest['distribution'] = ($manifest['distribution'] ?? null) === self::DISTRIBUTION_MARKETPLACE ? self::DISTRIBUTION_MARKETPLACE : 'bundled';
+                    // module.json "edition": "enterprise" → usable only on SITEKIT_EDITION=enterprise.
+                    $manifest['requires_enterprise'] = ($manifest['edition'] ?? null) === Edition::ENTERPRISE;
+                    $manifest['available'] = ! $manifest['requires_enterprise'] || Edition::isEnterprise();
+                    $manifest['enabled'] = (bool) ($manifest['enabled'] ?? true) && $manifest['available'];
                     $modules->put($manifest['key'], $manifest);
                 }
             }
@@ -68,7 +96,19 @@ class ModuleManager
 
     public function enable(string $key): bool
     {
+        if (! $this->isAvailable($key)) {
+            return false;
+        }
+
         return $this->setEnabledState($key, true);
+    }
+
+    /**
+     * False for an unknown module, or an enterprise module on a standard install.
+     */
+    public function isAvailable(string $key): bool
+    {
+        return (bool) ($this->find($key)['available'] ?? false);
     }
 
     public function install(string $key): bool
@@ -115,10 +155,18 @@ class ModuleManager
         }
 
         $manifestPath = $module['path'].DIRECTORY_SEPARATOR.'module.json';
-        $module['enabled'] = $enabled;
-        unset($module['path']);
 
-        File::put($manifestPath, json_encode($module, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n");
+        // Rewrite the file as stored, without the keys all() computes.
+        $stored = json_decode((string) File::get($manifestPath), true) ?: [];
+        $stored['enabled'] = $enabled;
+        foreach (self::RUNTIME_KEYS as $runtimeKey) {
+            unset($stored[$runtimeKey]);
+        }
+
+        File::put($manifestPath, json_encode($stored, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n");
+
+        // Downloaded modules keep their state in the database too, so a redeploy can restore it.
+        rescue(fn () => ModuleRegistry::query()->where('key', $key)->update(['enabled' => $enabled]), report: false);
 
         return true;
     }

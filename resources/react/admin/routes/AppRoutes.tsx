@@ -47,6 +47,8 @@ const SalemAssistantPage = React.lazy(() => import('../pages/SalemAssistantPage'
 const AiAssistantPage = React.lazy(() =>import('../pages/AiAssistantPage').then(m => ({ default: m.AiAssistantPage })));
 const WhatsAppPage = React.lazy(() => import('../pages/WhatsAppPage').then(m => ({ default: m.WhatsAppPage })));
 const WhatsAppConversationsPage = React.lazy(() => import('../pages/WhatsAppConversationsPage').then(m => ({ default: m.WhatsAppConversationsPage })));
+const VisitorTrackingPage = React.lazy(() => import('../pages/VisitorTrackingPage').then(m => ({ default: m.VisitorTrackingPage })));
+const MobileAppPage = React.lazy(() => import('../pages/MobileAppPage').then(m => ({ default: m.MobileAppPage })));
 
 // Lazy Loaded Catalog Sub-Module Pages
 const BrandsPage = React.lazy(() => import('../pages/catalog/CatalogSubPages').then(m => ({ default: m.BrandsPage })));
@@ -522,6 +524,22 @@ export const AppRoutes: React.FC = () => {
                     element={
                         <Suspense fallback={<PageFallback />}>
                             <WhatsAppConversationsPage />
+                        </Suspense>
+                    }
+                />
+                <Route
+                    path="visitor-tracking"
+                    element={
+                        <Suspense fallback={<PageFallback />}>
+                            <VisitorTrackingPage />
+                        </Suspense>
+                    }
+                />
+                <Route
+                    path="mobile-app"
+                    element={
+                        <Suspense fallback={<PageFallback />}>
+                            <MobileAppPage />
                         </Suspense>
                     }
                 />

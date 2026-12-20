@@ -79,6 +79,31 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Module Marketplace
+    |--------------------------------------------------------------------------
+    |
+    | Paid / optional modules (module.json "distribution": "marketplace") are not
+    | shipped with the core release: each client downloads them from the base
+    | Tameed project on demand ("Download & install" on /admin/modules).
+    |
+    | serve        true only on the base (upstream) project: it publishes its own
+    |              app/Modules as zip packages at /api/v1/marketplace/* for valid licenses.
+    | url          the base project's URL, used by client projects (https://...).
+    | license_key  this client's key, issued on the base project with
+    |              "php artisan sitekit:license:issue".
+    |
+    */
+
+    'marketplace' => [
+        'serve' => (bool) env('SITEKIT_MARKETPLACE_SERVE', false),
+        'url' => env('SITEKIT_MARKETPLACE_URL'),
+        'license_key' => env('SITEKIT_LICENSE_KEY'),
+        'timeout' => (int) env('SITEKIT_MARKETPLACE_TIMEOUT', 60),
+        'catalog_ttl' => (int) env('SITEKIT_MARKETPLACE_CATALOG_TTL', 600),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Update Check Cache
     |--------------------------------------------------------------------------
     |

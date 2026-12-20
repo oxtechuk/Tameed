@@ -22,8 +22,10 @@ use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Tests\RequiresModule;
 use Tests\TestCase;
 
+#[RequiresModule('AiAssistant')]
 class AiAssistantTest extends TestCase
 {
     use RefreshDatabase;

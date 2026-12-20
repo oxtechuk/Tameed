@@ -48,6 +48,8 @@ import {
     FolderX,
     RefreshCw,
     Bot,
+    Cookie,
+    Smartphone,
     MessageCircle,
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -59,6 +61,7 @@ import { Badge } from '../components/ui/Badge';
 import { BrandingProvider, useBranding, useThemeShield } from '../context/BrandingContext';
 import { ErrorBoundary } from '../components/ui/ErrorBoundary';
 import { TenantLogo } from '../../shared/components/branding/TenantLogo';
+import { SalemLauncher } from '../components/salem/SalemLauncher';
 
 interface NavItem {
     label: string;
@@ -198,7 +201,7 @@ const AdminLayoutInner: React.FC = () => {
         staleTime: 1000 * 60 * 5,
         retry: false,
     });
-    const MODULE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = { 'ai-assistant': Bot, whatsapp: MessageCircle };
+    const MODULE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = { 'ai-assistant': Bot, whatsapp: MessageCircle, 'visitor-tracking': Cookie, 'mobile-app': Smartphone };
 
     // Build module links: admins see all enabled modules; employees see enabled modules they have permission for (never settings).
     const enabledModuleLinks: { path: string; label: string; icon: React.ComponentType<{ className?: string }>; unread?: number }[] = (Array.isArray(modules) ? modules : [])
@@ -586,6 +589,7 @@ const AdminLayoutInner: React.FC = () => {
                     </div>
 
                     <div className="flex items-center gap-3">
+                        <SalemLauncher />
                         {/* Flag Language Switcher */}
                         <button
                             type="button"

@@ -56,7 +56,11 @@ class BrandingService
             'theme_child_custom_css',
             'theme_child_target_scope',
             'theme_safe_mode',
+            'admin_sidebar_color',
         ])->pluck('value', 'key');
+
+        // Settings → Appearance "sidebar color" is the direct control, so it wins over the company and child theme colors.
+        $sidebarColor = $this->isHex($settings['admin_sidebar_color'] ?? null) ? (string) $settings['admin_sidebar_color'] : null;
 
         return [
             'company_name' => $company?->name ?? 'Tameed',
@@ -65,14 +69,14 @@ class BrandingService
             'primary_hover_color' => $this->resolveColor($branding?->primary_hover_color, 'primary_hover_color'),
             'secondary_color' => $this->resolveColor($branding?->secondary_color, 'secondary_color'),
             'accent_color' => $this->resolveColor($branding?->accent_color, 'accent_color'),
-            'sidebar_bg_color' => $this->resolveColor($branding?->sidebar_bg_color, 'sidebar_bg_color'),
+            'sidebar_bg_color' => $sidebarColor ?? $this->resolveColor($branding?->sidebar_bg_color, 'sidebar_bg_color'),
             'safe_mode' => (bool) ($settings['theme_safe_mode'] ?? false),
             'child_theme' => [
                 'enabled' => (bool) ($settings['theme_child_enabled'] ?? false),
                 'primary_color' => $settings['theme_child_primary_color'] ?? null,
                 'secondary_color' => $settings['theme_child_secondary_color'] ?? null,
                 'accent_color' => $settings['theme_child_accent_color'] ?? null,
-                'sidebar_bg_color' => $settings['theme_child_sidebar_bg_color'] ?? null,
+                'sidebar_bg_color' => $sidebarColor ? null : ($settings['theme_child_sidebar_bg_color'] ?? null),
                 'border_radius' => $settings['theme_child_border_radius'] ?? '12px',
                 'custom_css' => $settings['theme_child_custom_css'] ?? '',
                 'target_scope' => $settings['theme_child_target_scope'] ?? 'both',

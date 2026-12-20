@@ -5,7 +5,8 @@
     "version": "1.1.0",
     "enabled": true,
     "all_employees": true,
-    "provider": "App\\Modules\\AiAssistant\\AiAssistantServiceProvider",
+    "distribution": "marketplace",
+    "provider":"App\\Modules\\AiAssistant\\AiAssistantServiceProvider",
     "admin": {
         "path": "/admin/ai-assistant",
         "label": "المساعد الذكي"

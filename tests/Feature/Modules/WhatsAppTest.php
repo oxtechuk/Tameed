@@ -21,8 +21,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
+use Tests\RequiresModule;
 use Tests\TestCase;
 
+#[RequiresModule('WhatsApp')]
 class WhatsAppTest extends TestCase
 {
     use RefreshDatabase;

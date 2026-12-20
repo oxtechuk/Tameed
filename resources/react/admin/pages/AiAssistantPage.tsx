@@ -20,7 +20,7 @@ interface SettingsPayload {
         topics: Record<string, string>;
         blocked: Record<string, string>;
         tools: string[];
-        internal_providers: Record<string, { label: string; model: string }>;
+        internal_providers: Record<string, { label: string; model: string; shares_store_key?: boolean }>;
         internal_efforts: string[];
     };
 }
@@ -343,6 +343,7 @@ const InternalSettings: React.FC<{
     const internal: Dict = draft.internal ?? {};
     const providers = data.catalog.internal_providers ?? {};
     const enterprise = data.edition === 'enterprise';
+    const usesStoreKey = !!providers[internal.provider]?.shares_store_key;
 
     const changeProvider = (provider: string) => {
         set('internal.provider', provider);
@@ -351,12 +352,18 @@ const InternalSettings: React.FC<{
 
     return (
         <div className="grid lg:grid-cols-2 gap-4">
-            <Card title={`${data.internal_name}: المساعد الشخصي للإدارة والمبيعات`} subtitle="يقرأ التقارير والطلبات والحملات ويجاوب الموظف. يعمل بـ Claude أو ChatGPT بمفتاح منفصل عن مساعد العملاء (Gemini).">
+            <Card title={`${data.internal_name}: المساعد الشخصي للإدارة والمبيعات`} subtitle="يقرأ التقارير والطلبات والحملات ويجاوب الموظف. يعمل بـ Gemini بنفس مفتاح مساعد العملاء، أو بـ Claude أو ChatGPT بمفتاح منفصل.">
                 <div className="space-y-4">
                     <div className="flex flex-wrap items-center gap-2">
                         <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${data.internal_ready ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
                             {data.internal_ready ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
-                            {data.internal_ready ? 'جاهز' : data.internal_api_key.configured ? 'متوقف' : 'لم يُضف المفتاح'}
+                            {data.internal_ready
+                                ? 'جاهز'
+                                : !internal.enabled
+                                    ? 'متوقف'
+                                    : usesStoreKey
+                                        ? (data.api_key.configured ? 'احفظ الإعدادات للتفعيل' : 'أضف مفتاح Gemini من تبويب الإعدادات')
+                                        : 'لم يُضف المفتاح'}
                         </span>
                         <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${enterprise ? 'bg-violet-100 text-violet-800' : 'bg-slate-100 text-slate-700'}`}>
                             <Crown className="h-3.5 w-3.5" /> {enterprise ? 'Enterprise: التوقعات وتقارير PDF مفعّلة' : 'Standard: التوقعات وPDF في نسخة Enterprise'}
@@ -366,7 +373,7 @@ const InternalSettings: React.FC<{
                     <Toggle label="متاح لموظفي المبيعات (كل موظف يشوف أرقامه فقط)" checked={!!internal.allow_sales} onChange={(v) => set('internal.allow_sales', v)} />
                     <div>
                         <label className="block text-xs font-semibold mb-1">المزوّد</label>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-3 gap-2">
                             {Object.entries(providers).map(([key, provider]) => (
                                 <button
                                     key={key}
@@ -379,6 +386,18 @@ const InternalSettings: React.FC<{
                             ))}
                         </div>
                     </div>
+                    {usesStoreKey ? (
+                        <div className="flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-secondary)] px-3 py-2.5">
+                            <KeyRound className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                            <div className="flex-1 text-xs">
+                                <p className="font-semibold text-[var(--text-primary)]">يستخدم نفس مفتاح Gemini الخاص بمساعد العملاء</p>
+                                <p className="mt-0.5 text-[var(--text-muted)]" dir="auto">
+                                    {data.api_key.configured ? `المفتاح الحالي: ${data.api_key.masked}` : 'لم يُضف مفتاح Gemini بعد: أضفه من تبويب الإعدادات.'}
+                                </p>
+                            </div>
+                            <Button variant="outline" loading={testing} onClick={onTest} disabled={!data.api_key.configured}>اختبار</Button>
+                        </div>
+                    ) : (
                     <div>
                         <label className="block text-xs font-semibold mb-1">مفتاح {providers[internal.provider]?.label ?? 'API'}</label>
                         <div className="flex gap-2">
@@ -398,6 +417,7 @@ const InternalSettings: React.FC<{
                         </div>
                         <p className="text-[11px] text-[var(--text-muted)] mt-1">المفتاح يُحفظ مشفّراً ولا يظهر مرة أخرى. عند تغيير المزوّد أدخل مفتاح المزوّد الجديد.</p>
                     </div>
+                    )}
                     <div className="grid sm:grid-cols-2 gap-3">
                         <div>
                             <label className="block text-xs font-semibold mb-1">الموديل</label>

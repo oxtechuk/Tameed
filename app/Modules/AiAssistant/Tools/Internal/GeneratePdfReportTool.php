@@ -61,7 +61,7 @@ class GeneratePdfReportTool extends InternalTool
 
         return new ToolResult(
             ['created' => true, 'report_id' => $report->id, 'title' => $report->title, 'note' => 'تم إنشاء الملف وظهر للمستخدم زر التحميل. لا تكتب الرابط في ردك.'],
-            ['type' => 'file', 'title' => $report->title, 'url' => $report->downloadUrl(), 'size' => $report->size, 'report_id' => $report->id],
+            ['type' => 'file', 'format' => 'pdf', 'title' => $report->title, 'url' => $report->downloadUrl(), 'size' => $report->size, 'report_id' => $report->id],
         );
     }
 }

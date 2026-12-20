@@ -84,4 +84,33 @@ final class BrandingTest extends TestCase
         $html = (string) $this->actingAs($this->admin, 'employee')->get(route('admin.spa'))->getContent();
         $this->assertStringContainsString('html:root{--tenant-primary:#002F29;', $html);
     }
+
+    public function test_sidebar_color_setting_wins_over_the_child_theme(): void
+    {
+        Setting::create(['key' => 'theme_child_enabled', 'value' => true]);
+        Setting::create(['key' => 'theme_child_target_scope', 'value' => 'both']);
+        Setting::create(['key' => 'theme_child_sidebar_bg_color', 'value' => '#0D3B37']);
+        Setting::create(['key' => 'admin_sidebar_color', 'value' => '#1E3A8A']);
+
+        $this->actingAs($this->admin, 'employee')->getJson('/api/v1/branding')
+            ->assertOk()
+            ->assertJsonPath('data.sidebar_bg_color', '#1E3A8A')
+            ->assertJsonPath('data.child_theme.sidebar_bg_color', null);
+
+        $html = (string) $this->actingAs($this->admin, 'employee')->get(route('admin.spa'))->getContent();
+        $this->assertStringContainsString('--tenant-sidebar-bg:#1E3A8A;', $html);
+    }
+
+    public function test_invalid_or_empty_sidebar_color_falls_back_to_the_default(): void
+    {
+        Setting::create(['key' => 'admin_sidebar_color', 'value' => 'red;}body{display:none']);
+
+        $this->actingAs($this->admin, 'employee')->getJson('/api/v1/branding')
+            ->assertJsonPath('data.sidebar_bg_color', '#002F29');
+
+        Setting::query()->where('key', 'admin_sidebar_color')->update(['value' => '']);
+
+        $this->actingAs($this->admin, 'employee')->getJson('/api/v1/branding')
+            ->assertJsonPath('data.sidebar_bg_color', '#002F29');
+    }
 }

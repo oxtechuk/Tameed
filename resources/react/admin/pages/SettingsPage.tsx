@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
     Settings as SettingsIcon,
@@ -43,6 +43,7 @@ import {
     ShieldCheck,
 } from 'lucide-react';
 import { useThemeShield } from '../context/BrandingContext';
+import { SidebarColorPicker } from './settings/SidebarColorPicker';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -117,6 +118,7 @@ export const SettingsPage: React.FC = () => {
     const canManage = can('manage-settings');
     const isAdmin = hasRole('admin');
     const { safeMode, setSafeMode, resetToFactoryDefaults } = useThemeShield();
+    const queryClient = useQueryClient();
     const location = useLocation();
     const isCmsMode = location.pathname.startsWith('/admin/content/');
     const [searchParams, setSearchParams] = useSearchParams();
@@ -345,6 +347,8 @@ export const SettingsPage: React.FC = () => {
             }
 
             setStatusMessage({ type: 'success', text: t('settings.save_success') });
+            // Branding (sidebar color, logos) is derived from settings: refresh it so the panel updates without a reload.
+            queryClient.invalidateQueries({ queryKey: ['admin', 'branding'] });
             setFileUploads({});
             setGalleryUploads([]);
             fetchSettings();
@@ -912,6 +916,11 @@ export const SettingsPage: React.FC = () => {
                                                     <p className="text-[10px] text-slate-400">{t('settings.appearance.sidebar_logo_hint')}</p>
                                                 </div>
                                             </div>
+
+                                            <SidebarColorPicker
+                                                value={settings.admin_sidebar_color ?? ''}
+                                                onChange={(color) => handleChange('admin_sidebar_color', color)}
+                                            />
 
                                             {/* Login Title & Subtitle Texts */}
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">

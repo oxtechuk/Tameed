@@ -64,7 +64,7 @@ class InternalAssistant
         }
 
         $profile = new AssistantProfile(
-            provider: $this->providers->make($provider, $this->settings->internalApiKey()),
+            provider: $this->providers->make($provider, $this->settings->internalProviderKey()),
             system: $this->prompts->build($employee, $canViewAll),
             declarations: $this->tools->declarations(),
             findTool: fn (string $name) => $this->tools->find($name),

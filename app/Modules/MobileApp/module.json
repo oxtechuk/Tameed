@@ -1,0 +1,20 @@
+{
+    "key": "mobile-app",
+    "name": "تطبيق الجوال",
+    "description": "باك اند كامل لتطبيق المتجر على الجوال (Expo / React Native): تسجيل العملاء برقم الجوال، المفضلة والطلبات، التحكم في السلايدر والبانرات والسيارات المميزة من لوحة التحكم، وتحليلات كاملة للمستخدمين والأجهزة والجلسات. متاحة في نسخة Enterprise.",
+    "version": "1.0.0",
+    "enabled": false,
+    "edition": "enterprise",
+    "distribution": "marketplace",
+    "provider":"App\\Modules\\MobileApp\\MobileAppServiceProvider",
+    "admin": {
+        "path": "/admin/mobile-app",
+        "label": "تطبيق الجوال"
+    },
+    "permissions": [
+        "manage-module-mobile-app"
+    ],
+    "dependencies": [
+        "sitekit/core:^1.0"
+    ]
+}

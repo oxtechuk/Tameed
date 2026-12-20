@@ -1,0 +1,1782 @@
+{
+  "info": {
+    "name": "Sitekit Mobile App API",
+    "description": "Backend of the store mobile app (Expo / React Native). Module `mobile-app`, **Enterprise edition only** (`SITEKIT_EDITION=enterprise` + enabled in /admin/modules).\n\nFull guide: `docs/MOBILE_APP_AI_GUIDE.md`.\n\n**Setup**: set `base_url` (e.g. `https://your-domain.com`). `device_id` and `session_id` are generated automatically on the first request.\nRun **Auth → Send code**, put the received SMS code in `otp_code`, then **Auth → Verify code**: the token is saved to `token` automatically.\n\nEvery response: `{ success, message, data, errors, meta }`. Validation errors: 422 with `errors.{field}[]`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// One install id per Postman environment, like the app keeps one in SecureStore.",
+          "if (!pm.collectionVariables.get('device_id')) { pm.collectionVariables.set('device_id', pm.variables.replaceIn('{{$guid}}')); }",
+          "if (!pm.collectionVariables.get('session_id')) { pm.collectionVariables.set('session_id', pm.variables.replaceIn('{{$guid}}')); }"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost",
+      "description": "Server root, no trailing slash"
+    },
+    {
+      "key": "mobile_api",
+      "value": "{{base_url}}/api/v1/mobile"
+    },
+    {
+      "key": "store_api",
+      "value": "{{base_url}}/api/v1/store"
+    },
+    {
+      "key": "lang",
+      "value": "ar",
+      "description": "ar | en"
+    },
+    {
+      "key": "platform",
+      "value": "ios",
+      "description": "ios | android"
+    },
+    {
+      "key": "app_version",
+      "value": "1.0.0"
+    },
+    {
+      "key": "device_id",
+      "value": "",
+      "description": "Auto-generated UUID (X-Device-Id)"
+    },
+    {
+      "key": "session_id",
+      "value": "",
+      "description": "Auto-generated analytics session UUID"
+    },
+    {
+      "key": "phone",
+      "value": "0551234567"
+    },
+    {
+      "key": "otp_code",
+      "value": "",
+      "description": "The code received by SMS / WhatsApp (or the review code)"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "description": "Saved automatically by \"Verify code\""
+    },
+    {
+      "key": "car_id",
+      "value": "1"
+    },
+    {
+      "key": "car_slug",
+      "value": "camry-2025"
+    },
+    {
+      "key": "banner_id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Startup",
+      "item": [
+        {
+          "name": "Config (force update, maintenance, contact)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mobile_api}}/config",
+              "host": [
+                "{{mobile_api}}"
+              ],
+              "path": [
+                "config"
+              ]
+            },
+            "description": "`update`: `force` (below min version) | `optional` (below latest) | `none`, from X-Platform + X-App-Version."
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {},
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Operation completed successfully\",\n  \"data\": {\n    \"app_name\": \"Laravel\",\n    \"primary_color\": \"#1877F2\",\n    \"versions\": {\n      \"ios\": {\n        \"min_version\": \"1.0.0\",\n        \"latest_version\": \"1.0.0\",\n        \"store_url\": \"\"\n      },\n      \"android\": {\n        \"min_version\": \"1.0.0\",\n        \"latest_version\": \"1.0.0\",\n        \"store_url\": \"\"\n      }\n    },\n    \"update\": \"none\",\n    \"maintenance\": {\n      \"enabled\": false,\n      \"message\": \"التطبيق تحت الصيانة، نرجع لك قريباً.\"\n    },\n    \"auth\": {\n      \"guest_browsing\": true,\n      \"otp_length\": 4\n    },\n    \"contact\": {\n      \"phone\": null,\n      \"whatsapp\": null,\n      \"email\": null\n    },\n    \"store\": {\n      \"logo\": null,\n      \"header_logo\": null,\n      \"footer_logo\": null,\n      \"favicon\": null,\n      \"request_car_icon\": null,\n      \"default_car_image\": null,\n      \"site_name\": \"\",\n      \"footer_text\": \"\",\n      \"contact\": {\n        \"email\": \"\",\n        \"phone\": \"\",\n        \"whatsapp\": \"\",\n        \"address\": \"\"\n      },\n      \"social_media\": [],\n      \"about_branches\": []\n    },\n    \"sections\": [\n      \"featured\",\n      \"new_arrivals\",\n      \"best_deals\"\n    ],\n    \"placements\": [\n      \"home\",\n      \"home_middle\",\n      \"home_bottom\",\n      \"cars\",\n      \"offers\",\n      \"car_details\"\n    ],\n    \"store_api\": \"https://example.com/api/v1/store\"\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Register device (+ Expo push token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"platform\": \"ios\",\n  \"app_version\": \"1.0.0\",\n  \"os_version\": \"17.4\",\n  \"model\": \"iPhone 15\",\n  \"locale\": \"ar\",\n  \"push_token\": \"ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{mobile_api}}/devices",
+              "host": [
+                "{{mobile_api}}"
+              ],
+              "path": [
+                "devices"
+              ]
+            },
+            "description": "Call once per launch and when the push token changes. Needs a valid X-Device-Id (UUID) or returns 422."
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {},
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Operation completed successfully\",\n  \"data\": {\n    \"device_id\": \"32d00f8f-fbde-4c35-a210-78b04700c1f6\",\n    \"registered\": true\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Home & content",
+      "item": [
+        {
+          "name": "Home (blocks in admin order)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mobile_api}}/home",
+              "host": [
+                "{{mobile_api}}"
+              ],
+              "path": [
+                "home"
+              ]
+            },
+            "description": "Render `data.blocks` in order. Block types: `slider`, `banners`, `brands`, `cars` (has `title`). Skip unknown types."
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {},
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Operation completed successfully\",\n  \"data\": {\n    \"blocks\": [\n      {\n        \"key\": \"slider\",\n        \"type\": \"slider\",\n        \"items\": [\n          {\n            \"id\": 1,\n            \"type\": \"slider\",\n            \"placement\": \"home\",\n            \"title\": \"عرض رمضان\",\n            \"subtitle\": \"خصم حتى 10%\",\n            \"image\": \"https://example.com/storage/mobile-app/banners/slide.webp\",\n            \"action\": {\n              \"type\": \"car\",\n              \"value\": \"camry-2025\"\n            }\n          }\n        ]\n      },\n      {\n        \"key\": \"brands\",\n        \"type\": \"brands\",\n        \"items\": [\n          {\n            \"id\": 10000,\n            \"name\": \"تويوتا\",\n            \"slug\": \"anderson-pagac-and-gerhold-j8mn\",\n            \"logo\": null\n          }\n        ]\n      },\n      {\n        \"key\": \"featured\",\n        \"type\": \"cars\",\n        \"title\": \"سيارات مميزة\",\n        \"items\": [\n          {\n            \"id\": 10000,\n            \"name\": \"كامري 2025\",\n            \"slug\": \"camry-2025\",\n            \"main_image\": \"https://example.com/storage/settings/tjJk5THeSKGpLVocAHCqqSvhy9S055LxICF8iXEU.webp\",\n            \"thumbnail\": \"https://example.com/storage/settings/tjJk5THeSKGpLVocAHCqqSvhy9S055LxICF8iXEU.webp\",\n            \"badge_color\": null,\n            \"cash_price\": 125000,\n            \"current_price\": 125000,\n            \"savings\": 0,\n            \"min_installment\": 3500,\n            \"min_down_payment\": 25000,\n            \"model\": \"Model-tm17\",\n            \"type\": \"sedan\",\n            \"year\": 2025,\n            \"specs\": null,\n            \"colors\": null,\n            \"is_featured\": false,\n            \"availability_status\": \"available\",\n            \"highlight\": null,\n            \"is_current_year\": false,\n            \"brand\": {\n              \"id\": 10000,\n              \"name\": \"تويوتا\"\n            },\n            \"category\": null\n          }\n        ]\n      }\n    ],\n    \"generated_at\": \"2026-12-16T18:44:47+00:00\"\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Banners by placement",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mobile_api}}/banners?placement=home&type=slider",
+              "host": [
+                "{{mobile_api}}"
+              ],
+              "path": [
+                "banners"
+              ],
+              "query": [
+                {
+                  "key": "placement",
+                  "value": "home",
+                  "description": "home | home_middle | home_bottom | cars | offers | car_details"
+                },
+                {
+                  "key": "type",
+                  "value": "slider",
+                  "description": "slider | banner"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {},
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Operation completed successfully\",\n  \"data\": [\n    {\n      \"id\": 1,\n      \"type\": \"slider\",\n      \"placement\": \"home\",\n      \"title\": \"عرض رمضان\",\n      \"subtitle\": \"خصم حتى 10%\",\n      \"image\": \"https://example.com/storage/mobile-app/banners/slide.webp\",\n      \"action\": {\n        \"type\": \"car\",\n        \"value\": \"camry-2025\"\n      }\n    }\n  ],\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Section cars (see all)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mobile_api}}/sections/featured",
+              "host": [
+                "{{mobile_api}}"
+              ],
+              "path": [
+                "sections",
+                "featured"
+              ]
+            },
+            "description": "featured | new_arrivals | best_deals (404 otherwise). Up to 50 cars in admin order."
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {},
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Operation completed successfully\",\n  \"data\": [\n    {\n      \"id\": 10000,\n      \"name\": \"كامري 2025\",\n      \"slug\": \"camry-2025\",\n      \"main_image\": \"https://example.com/storage/settings/tjJk5THeSKGpLVocAHCqqSvhy9S055LxICF8iXEU.webp\",\n      \"thumbnail\": \"https://example.com/storage/settings/tjJk5THeSKGpLVocAHCqqSvhy9S055LxICF8iXEU.webp\",\n      \"badge_color\": null,\n      \"cash_price\": 125000,\n      \"current_price\": 125000,\n      \"savings\": 0,\n      \"min_installment\": 3500,\n      \"min_down_payment\": 25000,\n      \"model\": \"Model-tm17\",\n      \"type\": \"sedan\",\n      \"year\": 2025,\n      \"specs\": null,\n      \"colors\": null,\n      \"is_featured\": false,\n      \"availability_status\": \"available\",\n      \"highlight\": null,\n      \"is_current_year\": false,\n      \"brand\": {\n        \"id\": 10000,\n        \"name\": \"تويوتا\"\n      },\n      \"category\": null\n    }\n  ],\n  \"errors\": null,\n  \"meta\": null\n}"
+            },
+            {
+              "name": "404 unknown section",
+              "originalRequest": {},
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Resource not found\",\n  \"data\": null,\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Auth (phone + code)",
+      "item": [
+        {
+          "name": "Send code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{mobile_api}}/auth/otp/send",
+              "host": [
+                "{{mobile_api}}"
+              ],
+              "path": [
+                "auth",
+                "otp",
+                "send"
+              ]
+            },
+            "description": "Accepts 05xxxxxxxx, 5xxxxxxxx, +9665..., Arabic digits. One code per 60 s per phone (429), code valid 5 min. `registered: false` → ask for the name."
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {},
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"تم إرسال رمز التحقق.\",\n  \"data\": {\n    \"phone\": \"0551234567\",\n    \"expires_in\": 300,\n    \"resend_after\": 60,\n    \"registered\": false\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            },
+            {
+              "name": "429 wait before resending",
+              "originalRequest": {},
+              "status": "Too Many Requests",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"message\": \"انتظر دقيقة قبل طلب رمز جديد.\",\n  \"data\": null,\n  \"errors\": null,\n  \"meta\": null\n}"
+            },
+            {
+              "name": "422 invalid phone",
+              "originalRequest": {},
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Validation failed\",\n  \"data\": null,\n  \"errors\": {\n    \"phone\": [\n      \"أدخل رقم جوال سعودي صحيح (مثال: 05xxxxxxxx).\"\n    ]\n  },\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Verify code (login / sign-up)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('logged in', () => pm.expect(body.success).to.be.true);",
+                  "if (body.success && body.data && body.data.token) { pm.collectionVariables.set('token', body.data.token); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\",\n  \"code\": \"{{otp_code}}\",\n  \"name\": \"سعد\",\n  \"email\": null,\n  \"device_name\": \"Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{mobile_api}}/auth/otp/verify",
+              "host": [
+                "{{mobile_api}}"
+              ],
+              "path": [
+                "auth",
+                "otp",
+                "verify"
+              ]
+            },
+            "description": "Creates the account on first login. Saves `data.token` into the `token` variable."
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {},
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"تم تسجيل الدخول.\",\n  \"data\": {\n    \"token\": \"1|juovYP0yWe3IK7SBeek3YjI30IOxwlTtVTESjovg9fe62797\",\n    \"token_type\": \"Bearer\",\n    \"is_new\": true,\n    \"customer\": {\n      \"id\": 1,\n      \"name\": \"سعد\",\n      \"phone\": \"0551234567\",\n      \"email\": null,\n      \"locale\": \"ar\",\n      \"created_at\": \"2026-12-16T18:44:47+00:00\"\n    }\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            },
+            {
+              "name": "422 wrong code",
+              "originalRequest": {},
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Validation failed\",\n  \"data\": null,\n  \"errors\": {\n    \"code\": [\n      \"رمز التحقق غير صحيح.\"\n    ]\n  },\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Logout (this device)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) { pm.collectionVariables.set('token', ''); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mobile_api}}/auth/logout",
+              "host": [
+                "{{mobile_api}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {},
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"تم تسجيل الخروج.\",\n  \"data\": null,\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Account",
+      "item": [
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mobile_api}}/me",
+              "host": [
+                "{{mobile_api}}"
+              ],
+              "path": [
+                "me"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {},
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Operation completed successfully\",\n  \"data\": {\n    \"id\": 1,\n    \"name\": \"سعد\",\n    \"phone\": \"0551234567\",\n    \"email\": null,\n    \"locale\": \"ar\",\n    \"created_at\": \"2026-12-16T18:44:47+00:00\",\n    \"favorites_count\": 0,\n    \"bookings_count\": 0\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            },
+            {
+              "name": "401 no / revoked token",
+              "originalRequest": {},
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Unauthenticated.\",\n  \"data\": null,\n  \"errors\": null,\n  \"meta\": null\n}"
+            },
+            {
+              "name": "403 blocked account",
+              "originalRequest": {},
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"message\": \"تم إيقاف هذا الحساب، تواصل معنا للمساعدة.\",\n  \"data\": null,\n  \"errors\": {\n    \"code\": [\n      \"account_blocked\"\n    ]\n  },\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"سعد\",\n  \"email\": \"saad@example.com\",\n  \"locale\": \"ar\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{mobile_api}}/me",
+              "host": [
+                "{{mobile_api}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "description": "All fields optional. The phone cannot be changed."
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {},
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"تم حفظ بياناتك.\",\n  \"data\": {\n    \"id\": 1,\n    \"name\": \"سعد\",\n    \"phone\": \"0551234567\",\n    \"email\": \"saad@example.com\",\n    \"locale\": \"ar\",\n    \"created_at\": \"2026-12-16T18:44:47+00:00\"\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) { pm.collectionVariables.set('token', ''); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mobile_api}}/me",
+              "host": [
+                "{{mobile_api}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "description": "Required by the App Store and Google Play. Deletes the customer, favorites and tokens. Finance requests stay in the CRM."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Favorites",
+      "item": [
+        {
+          "name": "List favorites",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mobile_api}}/me/favorites",
+              "host": [
+                "{{mobile_api}}"
+              ],
+              "path": [
+                "me",
+                "favorites"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {},
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Operation completed successfully\",\n  \"data\": [\n    {\n      \"id\": 10000,\n      \"name\": \"كامري 2025\",\n      \"slug\": \"camry-2025\",\n      \"main_image\": \"https://example.com/storage/settings/tjJk5THeSKGpLVocAHCqqSvhy9S055LxICF8iXEU.webp\",\n      \"thumbnail\": \"https://example.com/storage/settings/tjJk5THeSKGpLVocAHCqqSvhy9S055LxICF8iXEU.webp\",\n      \"badge_color\": null,\n      \"cash_price\": 125000,\n      \"current_price\": 125000,\n      \"savings\": 0,\n      \"min_installment\": 3500,\n      \"min_down_payment\": 25000,\n      \"model\": \"Model-tm17\",\n      \"type\": \"sedan\",\n      \"year\": 2025,\n      \"specs\": null,\n      \"colors\": null,\n      \"is_featured\": false,\n      \"availability_status\": \"available\",\n      \"highlight\": null,\n      \"is_current_year\": false,\n      \"brand\": {\n        \"id\": 10000,\n        \"name\": \"تويوتا\"\n      },\n      \"category\": null\n    }\n  ],\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add favorite",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mobile_api}}/me/favorites/{{car_id}}",
+              "host": [
+                "{{mobile_api}}"
+              ],
+              "path": [
+                "me",
+                "favorites",
+                "{{car_id}}"
+              ]
+            },
+            "description": "Idempotent. 404 for an inactive car."
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {},
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Operation completed successfully\",\n  \"data\": {\n    \"car_id\": 10000,\n    \"favorite\": true\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Remove favorite",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mobile_api}}/me/favorites/{{car_id}}",
+              "host": [
+                "{{mobile_api}}"
+              ],
+              "path": [
+                "me",
+                "favorites",
+                "{{car_id}}"
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {},
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Operation completed successfully\",\n  \"data\": {\n    \"car_id\": 10000,\n    \"favorite\": false\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Finance requests",
+      "item": [
+        {
+          "name": "My requests",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{mobile_api}}/me/bookings?page=1",
+              "host": [
+                "{{mobile_api}}"
+              ],
+              "path": [
+                "me",
+                "bookings"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "`total_price` is a decimal string. `status_group`: active | lost. Show `status_label`."
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {},
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Resources retrieved successfully\",\n  \"data\": [\n    {\n      \"id\": 1,\n      \"status\": \"new\",\n      \"status_label\": \"جديد\",\n      \"status_group\": \"active\",\n      \"booking_type\": \"purchase\",\n      \"down_payment\": 20000,\n      \"duration_years\": 5,\n      \"monthly_installment\": 1934,\n      \"total_price\": \"136024.00\",\n      \"car\": {\n        \"id\": 10000,\n        \"name\": \"كامري 2025\",\n        \"slug\": \"camry-2025\",\n        \"main_image\": \"https://example.com/storage/settings/tjJk5THeSKGpLVocAHCqqSvhy9S055LxICF8iXEU.webp\",\n        \"thumbnail\": \"https://example.com/storage/settings/tjJk5THeSKGpLVocAHCqqSvhy9S055LxICF8iXEU.webp\",\n        \"badge_color\": null,\n        \"cash_price\": 125000,\n        \"current_price\": 125000,\n        \"savings\": 0,\n        \"min_installment\": 3500,\n        \"min_down_payment\": 25000,\n        \"model\": \"Model-tm17\",\n        \"type\": \"sedan\",\n        \"year\": 2025,\n        \"specs\": null,\n        \"colors\": null,\n        \"is_featured\": false,\n        \"availability_status\": \"available\",\n        \"highlight\": null,\n        \"is_current_year\": false,\n        \"brand\": {\n          \"id\": 10000,\n          \"name\": \"تويوتا\"\n        },\n        \"category\": null\n      },\n      \"created_at\": \"2026-12-16T18:44:48+00:00\"\n    }\n  ],\n  \"errors\": null,\n  \"meta\": {\n    \"current_page\": 1,\n    \"per_page\": 20,\n    \"total\": 1,\n    \"last_page\": 1,\n    \"from\": 1,\n    \"to\": 1\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "New request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"car_id\": \"{{car_id}}\",\n  \"booking_type\": \"purchase\",\n  \"down_payment\": 20000,\n  \"duration_years\": 5,\n  \"location\": \"الرياض\",\n  \"notes\": null,\n  \"salary\": 15000,\n  \"monthly_obligations\": 0,\n  \"employer_type\": \"government\",\n  \"calculator_bank_id\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{mobile_api}}/me/bookings",
+              "host": [
+                "{{mobile_api}}"
+              ],
+              "path": [
+                "me",
+                "bookings"
+              ]
+            },
+            "description": "Only `car_id` is required. `booking_type`: test_drive | purchase | inquiry. Name and phone come from the account. Goes to the CRM like a website request (source mobile_app)."
+          },
+          "response": [
+            {
+              "name": "201",
+              "originalRequest": {},
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"تم استلام طلبك، سيتواصل معك فريق المبيعات قريباً.\",\n  \"data\": {\n    \"booking_id\": 1,\n    \"status\": \"new\",\n    \"monthly_installment\": 1934,\n    \"total_price\": \"136024.00\",\n    \"down_payment\": 20000,\n    \"duration_years\": 5\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            },
+            {
+              "name": "422",
+              "originalRequest": {},
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Validation failed\",\n  \"data\": null,\n  \"errors\": {\n    \"car_id\": [\n      \"The car id field is required.\"\n    ]\n  },\n  \"meta\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Analytics",
+      "item": [
+        {
+          "name": "Send events batch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"session_id\": \"{{session_id}}\",\n  \"events\": [\n    {\n      \"type\": \"app_open\"\n    },\n    {\n      \"type\": \"screen_view\",\n      \"screen\": \"Home\"\n    },\n    {\n      \"type\": \"banner_view\",\n      \"banner_id\": \"{{banner_id}}\"\n    },\n    {\n      \"type\": \"banner_click\",\n      \"banner_id\": \"{{banner_id}}\"\n    },\n    {\n      \"type\": \"car_view\",\n      \"car_id\": \"{{car_id}}\",\n      \"name\": \"Camry 2025\",\n      \"screen\": \"CarDetails\",\n      \"properties\": {\n        \"source\": \"home_featured\"\n      }\n    },\n    {\n      \"type\": \"search\",\n      \"name\": \"كامري\"\n    },\n    {\n      \"type\": \"whatsapp_click\",\n      \"car_id\": \"{{car_id}}\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{mobile_api}}/analytics/events",
+              "host": [
+                "{{mobile_api}}"
+              ],
+              "path": [
+                "analytics",
+                "events"
+              ]
+            },
+            "description": "1–50 events. Token optional (links events to the customer). New `session_id` after 30+ min in background. `registered`, `login`, `booking_created` are server-only (dropped)."
+          },
+          "response": [
+            {
+              "name": "200",
+              "originalRequest": {},
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Operation completed successfully\",\n  \"data\": {\n    \"stored\": 2\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Store catalog (used by the app)",
+      "description": "Existing public store API, same envelope and headers.",
+      "item": [
+        {
+          "name": "Cars list",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              }
+            ],
+            "url": {
+              "raw": "{{store_api}}/cars?page=1&per_page=12&sort=latest",
+              "host": [
+                "{{store_api}}"
+              ],
+              "path": [
+                "cars"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "per_page",
+                  "value": "12"
+                },
+                {
+                  "key": "sort",
+                  "value": "latest",
+                  "description": "latest | price_asc | price_desc | year_desc"
+                },
+                {
+                  "key": "brands[]",
+                  "value": "1",
+                  "disabled": true,
+                  "description": "brand id or slug, repeatable"
+                },
+                {
+                  "key": "search",
+                  "value": "كامري",
+                  "disabled": true
+                },
+                {
+                  "key": "min_price",
+                  "value": "50000",
+                  "disabled": true
+                },
+                {
+                  "key": "max_price",
+                  "value": "200000",
+                  "disabled": true
+                },
+                {
+                  "key": "year",
+                  "value": "2025",
+                  "disabled": true
+                },
+                {
+                  "key": "category_id",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "offer_id",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "highlight",
+                  "value": "new_arrival",
+                  "disabled": true,
+                  "description": "new_arrival | featured | trending | exclusive"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cars filters (facets)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              }
+            ],
+            "url": {
+              "raw": "{{store_api}}/cars/meta",
+              "host": [
+                "{{store_api}}"
+              ],
+              "path": [
+                "cars",
+                "meta"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Quick search",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              }
+            ],
+            "url": {
+              "raw": "{{store_api}}/cars/search?q=camry",
+              "host": [
+                "{{store_api}}"
+              ],
+              "path": [
+                "cars",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "camry"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Car details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              }
+            ],
+            "url": {
+              "raw": "{{store_api}}/cars/{{car_slug}}",
+              "host": [
+                "{{store_api}}"
+              ],
+              "path": [
+                "cars",
+                "{{car_slug}}"
+              ]
+            },
+            "description": "Counts a view: do not prefetch."
+          },
+          "response": []
+        },
+        {
+          "name": "Compare",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              }
+            ],
+            "url": {
+              "raw": "{{store_api}}/cars/compare?ids[]=1&ids[]=2",
+              "host": [
+                "{{store_api}}"
+              ],
+              "path": [
+                "cars",
+                "compare"
+              ],
+              "query": [
+                {
+                  "key": "ids[]",
+                  "value": "1"
+                },
+                {
+                  "key": "ids[]",
+                  "value": "2"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Brands",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              }
+            ],
+            "url": {
+              "raw": "{{store_api}}/brands",
+              "host": [
+                "{{store_api}}"
+              ],
+              "path": [
+                "brands"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Offers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              }
+            ],
+            "url": {
+              "raw": "{{store_api}}/offers",
+              "host": [
+                "{{store_api}}"
+              ],
+              "path": [
+                "offers"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Calculator banks",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              }
+            ],
+            "url": {
+              "raw": "{{store_api}}/calculator/banks",
+              "host": [
+                "{{store_api}}"
+              ],
+              "path": [
+                "calculator",
+                "banks"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Calculate installment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"car_id\": \"{{car_id}}\",\n  \"down_payment_percentage\": 20,\n  \"period_months\": 60,\n  \"bank_id\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{store_api}}/calculator/calculate",
+              "host": [
+                "{{store_api}}"
+              ],
+              "path": [
+                "calculator",
+                "calculate"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "FAQs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{device_id}}"
+              },
+              {
+                "key": "X-Platform",
+                "value": "{{platform}}"
+              },
+              {
+                "key": "X-App-Version",
+                "value": "{{app_version}}"
+              }
+            ],
+            "url": {
+              "raw": "{{store_api}}/faqs",
+              "host": [
+                "{{store_api}}"
+              ],
+              "path": [
+                "faqs"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

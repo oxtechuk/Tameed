@@ -8,8 +8,8 @@ use App\Modules\AiAssistant\Contracts\LlmProvider;
 use App\Modules\AiAssistant\Support\AssistantException;
 
 /**
- * Builds the internal assistant's provider (Claude or GPT) with the showroom's own key.
- * The customer assistant keeps Gemini (bound to LlmProvider) for its lower token cost.
+ * Builds the internal assistant's provider: Claude or GPT with the showroom's own key,
+ * or Gemini with the same key as the customer assistant (GeminiProvider reads it from the settings).
  */
 class ProviderFactory
 {
@@ -18,6 +18,7 @@ class ProviderFactory
         return match ($provider) {
             'anthropic' => new AnthropicProvider($apiKey),
             'openai' => new OpenAiProvider($apiKey),
+            'gemini' => app(GeminiProvider::class),
             default => throw new AssistantException("Unknown assistant provider: {$provider}"),
         };
     }

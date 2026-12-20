@@ -4,7 +4,8 @@
     "description": "ربط المعرض بواتساب عبر WhatsApp Business Cloud API (Meta) أو Twilio: إشعارات الحجوزات بالقوالب المعتمدة، صندوق محادثات موزّع على فريق المبيعات (حالات وتاجز)، ورد تلقائي بالمساعد الذكي.",
     "version": "1.1.0",
     "enabled": true,
-    "provider": "App\\Modules\\WhatsApp\\WhatsAppServiceProvider",
+    "distribution": "marketplace",
+    "provider":"App\\Modules\\WhatsApp\\WhatsAppServiceProvider",
     "admin": {
         "path": "/admin/whatsapp",
         "label": "واتساب"

@@ -22,8 +22,10 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Spatie\Permission\Models\Permission;
+use Tests\RequiresModule;
 use Tests\TestCase;
 
+#[RequiresModule('VisitorTracking')]
 class VisitorTrackingTest extends TestCase
 {
     use RefreshDatabase;

@@ -4,7 +4,8 @@
     "description": "بانر موافقة الكوكيز (متوافق مع نظام حماية البيانات الشخصية و Google Consent Mode)، تتبع زيارات العملاء وتنقلهم داخل الموقع، مصادر الزيارات والحملات، وربط رحلة الزائر بالعميل في الـ CRM تلقائياً عند تسجيل طلب.",
     "version": "1.0.0",
     "enabled": true,
-    "provider": "App\\Modules\\VisitorTracking\\VisitorTrackingServiceProvider",
+    "distribution": "marketplace",
+    "provider":"App\\Modules\\VisitorTracking\\VisitorTrackingServiceProvider",
     "admin": {
         "path": "/admin/visitor-tracking",
         "label": "تتبع الزوار"

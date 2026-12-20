@@ -116,3 +116,28 @@ SITEKIT_DEPLOY_SECRET=<نفس قيمة السيكرت في ريبو العميل
 git rm .github/workflows/deploy-instances.yml
 ```
 ولو مسحته، الـ endpoint `/api/v1/system/deploy-webhook` يتشال كمان في الإصدار الجاي.
+
+## 6. متجر المديولات (تحميل المديولات من تعميد الأساسي)
+المديولات اللي في الـ `module.json` بتاعها `"distribution": "marketplace"` (واتساب، تتبع الزوار، تطبيق الجوال، المساعد الذكي) **مش بتنزل مع التحديثات**. كل إصدار بيتنشر كنسخة أساسية من غيرها، وكل عميل بيحمّل اللي محتاجه من صفحة المديولات بزرار **"تحميل وتثبيت"**.
+
+**على موقع تعميد الأساسي (مرة واحدة):**
+1. في `.env`: `SITEKIT_MARKETPLACE_SERVE=true`، وبعدين `php artisan migrate`.
+2. لكل عميل اعمل رخصة:
+   ```bash
+   php artisan sitekit:license:issue "اسم العميل" --edition=standard
+   # Enterprise: --edition=enterprise   ·   مديولات معينة بس: --modules=whatsapp,visitor-tracking
+   ```
+   الأمر بيطبع السطرين اللي هيتحطوا في `.env` بتاع العميل، والمفتاح **بيظهر مرة واحدة بس**.
+3. عرض الرخص أو إلغاء رخصة: `php artisan sitekit:license:list` و `php artisan sitekit:license:list --revoke=<رقم الرخصة>`.
+
+**على كل مشروع عميل:**
+1. في `.env`: `SITEKIT_MARKETPLACE_URL=https://<موقع تعميد الأساسي>` و `SITEKIT_LICENSE_KEY=<المفتاح>`.
+2. فولدر `app/Modules` لازم يكون قابل للكتابة من السيرفر (PHP).
+3. من صفحة المديولات: **تحميل وتثبيت**، **تحديث** لما تنزل نسخة أحدث، أو **حذف الملفات** لما المديول يكون مقفول (البيانات بتفضل محفوظة).
+   - أو من السيرفر: `php artisan sitekit:modules:download whatsapp`.
+
+**وقت النشر (`deploy.sh`):** قبل ما الكود يتحدث، بيتاخد نسخة من `app/Modules`، وبعد التحديث بيشتغل `sitekit:modules:restore`:
+- المديولات اللي كانت عند العميل بتفضل زي ما هي، حتى لو الإصدار الجديد شالها من الريبو.
+- على سيرفر جديد، المديولات المسجلة في الداتابيز (`modules_registry`) بتتحمّل تاني لوحدها.
+
+**الأمان:** التحميل محتاج رخصة سارية. كل ملف معاه بصمة SHA-256 وتوقيع HMAC بمفتاح الرخصة، والعميل بيرفض أي ملف مش مطابق، أو فيه مسارات برّه فولدر المديول، أو بيسجّل service provider برّه الـ namespace بتاعه.

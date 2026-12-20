@@ -16,8 +16,10 @@ class InternalToolRegistry
     private const TOOLS = [
         GetReportTool::class,
         PipelineTool::class,
+        LeadProfileTool::class,
         LostReasonsTool::class,
         CampaignPerformanceTool::class,
+        ExportExcelTool::class,
         ForecastTool::class,
         PredictCampaignTool::class,
         GeneratePdfReportTool::class,

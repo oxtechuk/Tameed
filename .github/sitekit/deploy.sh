@@ -7,7 +7,7 @@
 #   1. maintenance mode
 #   2. database backup (spatie/laravel-backup)
 #   3. git reset to origin/<branch> (the merged + tested code)
-#   4. composer install, unpack prebuilt public/build
+#   4. composer install, restore downloaded modules, unpack prebuilt public/build
 #   5. migrate, optimize, queue restart
 #   6. sitekit:health-check
 #   7. back online
@@ -49,6 +49,9 @@ main() {
     log "FAILED (exit $exit_code) — rolling back to $previous_commit"
     git reset --hard "$previous_commit"
     "$composer" install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+    if [ -d "$app_dir/storage/app/sitekit-modules-previous" ]; then
+      "$php" artisan sitekit:modules:restore --backup="$app_dir/storage/app/sitekit-modules-previous" || true
+    fi
     if [ -d "$assets_backup" ]; then
       rm -rf public/build && cp -a "$assets_backup" public/build
     fi
@@ -70,12 +73,21 @@ main() {
   log "Backing up database"
   "$php" artisan backup:run --only-db --disable-notifications || log "WARNING: database backup failed — continuing"
 
+  # Downloaded (marketplace) modules: a core release may delete module folders that used to be
+  # tracked in git; keep a copy so "sitekit:modules:restore" can put them back after the reset.
+  local modules_backup="$app_dir/storage/app/sitekit-modules-previous"
+  rm -rf "$modules_backup"
+  if [ -d app/Modules ]; then cp -a app/Modules "$modules_backup"; fi
+
   log "Fetching code"
   git fetch origin "$branch" --tags
   git reset --hard "origin/$branch"
 
   log "Installing PHP dependencies"
   "$composer" install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+
+  log "Restoring downloaded modules"
+  "$php" artisan sitekit:modules:restore --backup="$modules_backup" || log "WARNING: module restore failed — continuing"
 
   if [ -n "$assets" ] && [ -f "$assets" ]; then
     log "Installing prebuilt frontend assets"

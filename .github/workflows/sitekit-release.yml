@@ -4,7 +4,8 @@
 #   Actions → "Sitekit Release" → Run workflow → version = 1.1.0
 #
 # 1. runs the test suite
-# 2. bumps VERSION, commits, tags v1.1.0
+# 2. bumps VERSION, commits, tags v1.1.0 on a core-only commit (branch "sitekit-core"):
+#    marketplace modules are left out, clients download them from the base project
 # 3. creates the GitHub Release (notes = your text + auto-generated changelog)
 # 4. pings every registered client instance so its dashboard shows "update available"
 #    (nothing is installed automatically — the owner clicks "install")
@@ -112,8 +113,44 @@ jobs:
           echo "$VERSION" > VERSION
           git add VERSION
           git commit -m "release: $TAG"
-          git tag -a "$TAG" -m "Sitekit $TAG"
           git push origin "HEAD:${GITHUB_REF_NAME}"
+          MAIN_SHA="$(git rev-parse HEAD)"
+
+          # Core release = this commit WITHOUT the marketplace modules (module.json "distribution": "marketplace").
+          # Clients download those from the base project; the rule in .gitignore keeps their
+          # downloaded copies out of git. The core commit is kept on the "sitekit-core" branch,
+          # each one a child of the previous core commit, so client merges stay clean.
+          MODULE_DIRS=()
+          for manifest in app/Modules/*/module.json; do
+            [ -f "$manifest" ] || continue
+            if [ "$(jq -r '.distribution // ""' "$manifest")" = "marketplace" ]; then
+              MODULE_DIRS+=("$(basename "$(dirname "$manifest")")")
+            fi
+          done
+          echo "Marketplace modules removed from the core release: ${MODULE_DIRS[*]:-none}"
+
+          git read-tree "$MAIN_SHA"
+          {
+            git show "$MAIN_SHA:.gitignore"
+            echo ""
+            echo "# Sitekit: modules downloaded from the marketplace (not part of the core)"
+            for dir in "${MODULE_DIRS[@]}"; do
+              echo "/app/Modules/$dir/"
+              git rm -r -q --cached "app/Modules/$dir" > /dev/null
+            done
+          } > /tmp/sitekit-gitignore
+          git update-index --cacheinfo "100644,$(git hash-object -w /tmp/sitekit-gitignore),.gitignore"
+          TREE="$(git write-tree)"
+          git read-tree "$MAIN_SHA"
+
+          PARENTS=(-p "$MAIN_SHA")
+          if git fetch -q origin sitekit-core 2>/dev/null; then
+            PARENTS=(-p "$(git rev-parse FETCH_HEAD)" "${PARENTS[@]}")
+          fi
+          CORE_SHA="$(git commit-tree "$TREE" "${PARENTS[@]}" -m "release: $TAG (core, without marketplace modules)")"
+
+          git push origin "$CORE_SHA:refs/heads/sitekit-core"
+          git tag -a "$TAG" -m "Sitekit $TAG" "$CORE_SHA"
           git push origin "$TAG"
 
       - name: Create GitHub Release
