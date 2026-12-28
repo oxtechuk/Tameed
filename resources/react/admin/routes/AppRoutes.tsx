@@ -7,6 +7,7 @@ import { TasksPage } from '../pages/TasksPage';
 import { LeadsPage } from '../pages/LeadsPage';
 import { BookingsPage } from '../pages/BookingsPage';
 import { CarsPage } from '../pages/CarsPage';
+import { AgenciesPage } from '../pages/AgenciesPage';
 import { EmployeesPage } from '../pages/EmployeesPage';
 import { SettingsPage } from '../pages/SettingsPage';
 import { ReportsPage } from '../pages/ReportsPage';
@@ -31,6 +32,7 @@ export const AppRoutes: React.FC = () => {
                 <Route path="bookings" element={<BookingsPage />} />
                 <Route path="tasks" element={<TasksPage />} />
                 <Route path="cars" element={<CarsPage />} />
+                <Route path="agencies" element={<AgenciesPage />} />
                 <Route path="employees" element={<EmployeesPage />} />
                 <Route path="reports" element={<ReportsPage />} />
                 <Route path="settings" element={<SettingsPage />} />

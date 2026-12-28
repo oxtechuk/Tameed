@@ -12,6 +12,7 @@ return [
     'manage-features' => 'Manage Car Features',
     'manage-safety-features' => 'Manage Safety Features',
     'manage-offers' => 'Manage Special Offers',
+    'manage-agencies' => 'Manage Agencies & Companies',
     'manage-leads' => 'Manage Customer Leads',
     'manage-calculator-leads' => 'Manage Calculator Leads',
     'manage-contact-sources' => 'Manage Contact Sources',

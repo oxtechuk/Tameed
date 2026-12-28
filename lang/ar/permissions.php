@@ -12,6 +12,7 @@ return [
     'manage-features' => 'إدارة مميزات السيارات',
     'manage-safety-features' => 'إدارة ميزات السلامة والأمان',
     'manage-offers' => 'إدارة العروض الترويجية',
+    'manage-agencies' => 'إدارة التوكيلات والشركات',
     'manage-leads' => 'إدارة العملاء والاتصالات',
     'manage-calculator-leads' => 'إدارة عملاء حاسبة التمويل',
     'manage-contact-sources' => 'إدارة مصادر التواصل',

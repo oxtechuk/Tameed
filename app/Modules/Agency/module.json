@@ -1,0 +1,13 @@
+{
+    "key": "agency",
+    "name": "التوكيلات",
+    "version": "1.0.0",
+    "enabled": true,
+    "provider": "App\\Modules\\Agency\\AgencyServiceProvider",
+    "permissions": [
+        "manage-agencies"
+    ],
+    "dependencies": [
+        "sitekit/core:^1.0"
+    ]
+}
