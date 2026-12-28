@@ -64,7 +64,13 @@ class TaskController extends ApiBaseController
     {
         Gate::authorize('update', $task);
 
-        $task->update($request->validated());
+        $data = $request->validated();
+
+        if (! $request->user('employee')->isAdmin()) {
+            unset($data['assigned_to']);
+        }
+
+        $task->update($data);
 
         return $this->respondSuccess($this->taskData($task), 'Task updated successfully');
     }

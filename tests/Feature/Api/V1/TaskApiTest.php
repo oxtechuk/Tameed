@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\V1;
 
+use App\Models\Booking;
 use App\Models\Employee;
 use App\Models\Task;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -40,13 +41,79 @@ class TaskApiTest extends TestCase
         $this->getJson(route('api.v1.tasks.index'))->assertUnauthorized();
     }
 
-    public function test_employee_without_permission_cannot_access_tasks(): void
+    /**
+     * Tasks are open to every employee, but without extra access they only reach their own.
+     */
+    public function test_employee_without_permission_only_reaches_their_own_tasks(): void
     {
-        $unauthorizedEmployee = Employee::factory()->create();
+        $plainEmployee = Employee::factory()->create();
+        $ownTask = Task::factory()->create(['assigned_to' => $plainEmployee->id, 'created_by' => $this->admin->id]);
+        $foreignTask = Task::factory()->create(['assigned_to' => $this->employee->id, 'created_by' => $this->admin->id]);
 
-        $this->actingAs($unauthorizedEmployee, 'employee')
-            ->getJson(route('api.v1.tasks.index'))
-            ->assertForbidden();
+        $this->actingAs($plainEmployee, 'employee');
+
+        $this->getJson(route('api.v1.tasks.index'))
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $ownTask->id);
+
+        $this->getJson(route('api.v1.tasks.show', $foreignTask))->assertForbidden();
+        $this->postJson(route('api.v1.tasks.complete', $foreignTask))->assertForbidden();
+        $this->deleteJson(route('api.v1.tasks.destroy', $foreignTask))->assertForbidden();
+    }
+
+    public function test_employee_cannot_link_a_task_to_a_booking_they_cannot_view(): void
+    {
+        Permission::findOrCreate('manage-bookings', 'employee');
+        $this->employee->givePermissionTo('manage-bookings');
+        $foreignBooking = Booking::factory()->create(['assigned_to' => $this->otherEmployee->id]);
+        $ownBooking = Booking::factory()->create(['assigned_to' => $this->employee->id]);
+        $task = Task::factory()->create(['assigned_to' => $this->employee->id, 'created_by' => $this->employee->id, 'booking_id' => null]);
+        $payload = ['title' => 'Call client', 'status' => 'new', 'priority' => 'low'];
+
+        $this->actingAs($this->employee, 'employee');
+
+        $this->postJson(route('api.v1.tasks.store'), [...$payload, 'booking_id' => $foreignBooking->id])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['booking_id']);
+        $this->putJson(route('api.v1.tasks.update', $task), [...$payload, 'booking_id' => $foreignBooking->id])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['booking_id']);
+
+        $this->postJson(route('api.v1.tasks.store'), [...$payload, 'booking_id' => $ownBooking->id])
+            ->assertCreated()
+            ->assertJsonPath('data.booking.id', $ownBooking->id);
+
+        $this->actingAs($this->admin, 'employee')
+            ->postJson(route('api.v1.tasks.store'), [...$payload, 'booking_id' => $foreignBooking->id])
+            ->assertCreated();
+    }
+
+    public function test_employee_can_edit_a_task_already_linked_to_a_booking_by_an_admin(): void
+    {
+        $booking = Booking::factory()->create(['assigned_to' => $this->otherEmployee->id]);
+        $task = Task::factory()->create(['assigned_to' => $this->employee->id, 'created_by' => $this->admin->id, 'booking_id' => $booking->id]);
+
+        $this->actingAs($this->employee, 'employee')
+            ->putJson(route('api.v1.tasks.update', $task), ['title' => 'Edited', 'status' => 'new', 'priority' => 'low', 'booking_id' => $booking->id])
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Edited');
+    }
+
+    public function test_only_admin_can_reassign_a_task(): void
+    {
+        $task = Task::factory()->create(['assigned_to' => $this->employee->id, 'created_by' => $this->employee->id]);
+        $payload = ['title' => 'Moved', 'status' => 'new', 'priority' => 'low', 'assigned_to' => $this->otherEmployee->id];
+
+        $this->actingAs($this->employee, 'employee')
+            ->putJson(route('api.v1.tasks.update', $task), $payload)
+            ->assertOk();
+        $this->assertSame($this->employee->id, (int) $task->refresh()->assigned_to);
+
+        $this->actingAs($this->admin, 'employee')
+            ->putJson(route('api.v1.tasks.update', $task), $payload)
+            ->assertOk();
+        $this->assertSame($this->otherEmployee->id, (int) $task->refresh()->assigned_to);
     }
 
     public function test_admin_can_list_all_tasks_paginated(): void
